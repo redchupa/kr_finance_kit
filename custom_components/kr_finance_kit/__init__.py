@@ -42,7 +42,7 @@ def _expected_object_id(domain: str, entity_id_prefix: str, unique_id: str) -> s
         suffix = suffix[len("index_"):]
     elif suffix.startswith("fx_"):
         suffix = suffix[len("fx_"):]
-    slug = re.sub(r"[^a-z0-9_]+", "_", suffix.lower()).strip("_")
+    slug = re.sub(r"[^a-z0-9]+", "_", suffix.lower()).strip("_")
     if not slug:
         return None
     return f"{entity_id_prefix}_{slug}"
@@ -129,7 +129,13 @@ async def _migrate_legacy_entity_ids(hass: "HomeAssistant") -> None:
             )
             continue
         LOGGER.info("Migrating entity_id %s -> %s", old_id, new_id)
-        registry.async_update_entity(old_id, new_entity_id=new_id)
+        try:
+            registry.async_update_entity(old_id, new_entity_id=new_id)
+        except ValueError as err:
+            LOGGER.warning(
+                "Skipping invalid entity_id migration %s -> %s: %s",
+                old_id, new_id, err,
+            )
 
     if first_run or new_handled != handled:
         await store.async_save({"handled": sorted(new_handled)})

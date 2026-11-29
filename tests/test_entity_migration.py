@@ -24,6 +24,22 @@ def test_new_entity_with_name_slug_is_renamed_once():
     assert handled == {"kr_finance_kit_other_ETH-KRW"}
 
 
+def test_caret_and_symbol_tickers_never_produce_double_underscores():
+    """^VIX, ^TNX, DX-Y.NYB must collapse to valid HA entity_ids (no '__')."""
+    ents = [
+        ("sensor", "sensor.vix", "kr_finance_kit_other_^VIX"),
+        ("sensor", "sensor.tnx", "kr_finance_kit_other_^TNX"),
+        ("sensor", "sensor.dxy", "kr_finance_kit_other_DX-Y.NYB"),
+    ]
+    renames, _handled = plan(ents)
+    assert renames == [
+        ("sensor.vix", "sensor.fi_other_vix"),
+        ("sensor.tnx", "sensor.fi_other_tnx"),
+        ("sensor.dxy", "sensor.fi_other_dx_y_nyb"),
+    ]
+    assert all("__" not in target for _, target in renames)
+
+
 def test_user_rename_is_not_reverted_once_handled():
     ents = [("sensor", "sensor.my_samsung", "kr_finance_kit_kr_005930")]
     renames, handled = plan(ents, handled={"kr_finance_kit_kr_005930"})

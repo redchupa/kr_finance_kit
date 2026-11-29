@@ -10,7 +10,7 @@
  * open sheet (with inputs the user is typing into) is never clobbered.
  */
 
-const PANEL_VERSION = "0.2.21";
+const PANEL_VERSION = "0.2.22";
 const LS_KEY = "kr_finance_kit.prefs";
 const LANG_OPTIONS = [
   { id: "ko", short: "KO", label: "한국어", locale: "ko-KR", upRed: true },

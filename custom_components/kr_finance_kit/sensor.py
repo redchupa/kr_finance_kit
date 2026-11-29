@@ -58,7 +58,7 @@ def _slug(value: str) -> str:
     underscore so every QuoteSensor lands on a predictable slug
     (``sensor.fi_other_btc_usd``, ``sensor.fi_other_eur_x`` etc.).
     """
-    return re.sub(r"[^a-z0-9_]+", "_", value.lower()).strip("_")
+    return re.sub(r"[^a-z0-9]+", "_", value.lower()).strip("_")
 
 
 def _short_window_attrs(coordinator: "MarketCoordinator", ticker: str) -> dict[str, Any]:
