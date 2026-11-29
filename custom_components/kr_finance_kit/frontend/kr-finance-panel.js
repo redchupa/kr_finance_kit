@@ -10,7 +10,7 @@
  * open sheet (with inputs the user is typing into) is never clobbered.
  */
 
-const PANEL_VERSION = "0.2.22";
+const PANEL_VERSION = "0.2.23";
 const LS_KEY = "kr_finance_kit.prefs";
 const LANG_OPTIONS = [
   { id: "ko", short: "KO", label: "한국어", locale: "ko-KR", upRed: true },
@@ -2147,7 +2147,14 @@ button { font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-colo
   --pos: #f04452; --neg: #3182f6;
   --bgimg: none;
   --blur: none;
-  height:100%; display:flex; flex-direction:column; position:relative;
+  /* HA mounts custom panels in an auto-height wrapper on desktop as well as
+     mobile, so height:100% resolved to "as tall as the content": the
+     scroller never overflowed and HA clipped the rest — no scrolling with
+     a mouse wheel/scrollbar on PC. A viewport-based height gives the flex
+     column a definite size everywhere; max-height keeps it inside a
+     parent that does have a definite height. */
+  height:100vh; height:100dvh; max-height:100%; min-height:0;
+  display:flex; flex-direction:column; position:relative;
   background: var(--bg); background-image: var(--bgimg); background-attachment: fixed;
   color: var(--text); font-family: var(--font); font-size:15px; line-height:1.4;
 }
@@ -2203,7 +2210,7 @@ header { display:flex; align-items:center; gap:8px; padding:10px 16px; padding-t
 .tabs.bottom { display:none; }
 .tab { flex:0 0 auto; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:7px 14px; font-size:14px; display:flex; gap:6px; align-items:center; }
 .tab.on { background:var(--accent); color:var(--on-accent); border-color:transparent; }
-.scroller { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+.scroller { flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
 main { max-width:1200px; margin:0 auto; padding:8px 16px 24px; }
 .top-meta { max-width:1200px; margin:0 auto; padding:8px 16px 0; }
 .root.narrow .top-meta { padding:6px 12px 0; }
@@ -2214,10 +2221,6 @@ main { max-width:1200px; margin:0 auto; padding:8px 16px 24px; }
 .root.narrow .add-btn .add-l { display:none; }
 
 /* narrow / mobile */
-/* HA can mount the panel in an auto-height wrapper. Give the flex column
-   a definite height so the content, including its last card, can scroll. */
-.root.narrow { height:100vh; height:100dvh; max-height:100%; min-height:0; }
-.root.narrow .scroller { min-height:0; }
 .root.narrow .tabs.top { display:none; }
 .root.narrow .tabs.bottom { display:flex; position:relative; z-index:5; background:var(--card); border-top:1px solid var(--border);
   padding:4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); backdrop-filter: var(--blur); }
