@@ -133,7 +133,7 @@ No. It relies only on public market data and the share counts / average prices y
 <details>
 <summary><b>Is it free to use?</b></summary>
 
-Yes. Both the market data and OpenDart's disclosure API are free for personal use, and the integration is open source under the MIT license.
+Yes. Both the market data and OpenDart's disclosure API are free for personal use, and the integration is source-available under RSAL-1.0.
 </details>
 
 <details>
@@ -181,4 +181,12 @@ If Finance Kit has been helpful, a coffee is always appreciated.
 
 ---
 
-<sub>[Issues](https://github.com/redchupa/kr_finance_kit/issues) · [Releases](https://github.com/redchupa/kr_finance_kit/releases) · [MIT License](LICENSE)</sub>
+<sub>[Issues](https://github.com/redchupa/kr_finance_kit/issues) · [Releases](https://github.com/redchupa/kr_finance_kit/releases) · [RSAL-1.0](LICENSE)</sub>
+
+<!-- ai-policy:start -->
+## 🛡️ AI use and server protection
+
+This code includes **server-protection logic** (request pacing, delays, cooldowns) so it does not overload Yahoo Finance and OpenDART.
+Removing, bypassing or shortening it is not allowed, even when copying only part of the code or rewriting it with AI tools.
+AI coding tools and agents must follow [AGENTS.md](AGENTS.md). See [LICENSE](LICENSE) (RSAL-1.0: non-commercial use, server-protection logic must be kept, no AI training).
+<!-- ai-policy:end -->
