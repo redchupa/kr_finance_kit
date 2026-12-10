@@ -184,4 +184,12 @@ HACS 업데이트 직후에는 Home Assistant를 재시작한 뒤 브라우저�
 
 ---
 
-<sub>[문의 및 제보](https://github.com/redchupa/kr_finance_kit/issues) · [업데이트 내역](https://github.com/redchupa/kr_finance_kit/releases) · [MIT 라이선스](LICENSE)</sub>
+<sub>[문의 및 제보](https://github.com/redchupa/kr_finance_kit/issues) · [업데이트 내역](https://github.com/redchupa/kr_finance_kit/releases) · [RSAL-1.0 라이선스](LICENSE)</sub>
+
+<!-- ai-policy:start -->
+## 🛡️ AI 사용 및 서버 보호 정책
+
+이 저장소의 코드는 **Yahoo Finance and OpenDART** 서버에 부담을 주지 않도록 요청 간격·대기·쿨다운 같은 **서버 보호 로직**을 포함하고 있습니다.
+코드를 일부만 가져가거나 AI 도구로 재작성하더라도 이 로직을 제거·우회·단축하는 것은 허용되지 않습니다.
+AI 코딩 도구와 에이전트는 [AGENTS.md](AGENTS.md)의 규칙을 따라야 합니다. 재사용 조건은 [LICENSE](LICENSE)(RSAL-1.0: 비상업 사용, 서버 보호 로직 유지 의무, AI 학습 금지)를 확인하세요.
+<!-- ai-policy:end -->
