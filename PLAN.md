@@ -70,7 +70,7 @@ custom_components/kr_finance_kit/
 ```
 kr_finance_kit/
 ├── README.md                 # 한·영
-├── LICENSE                   # RSAL-1.0
+├── LICENSE                   # AGPL-3.0
 ├── PLAN.md
 ├── CLAUDE.md
 ├── hacs.json                 # HACS Integration 메타
