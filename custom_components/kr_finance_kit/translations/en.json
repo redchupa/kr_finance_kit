@@ -60,7 +60,11 @@
           "include_detailed_attrs": "Include rich per-ticker details (52-week high/low, moving averages, volume, dividend, PE, market state)",
           "target_currency_krw": "Convert USD assets to KRW (adds price_krw attribute)",
           "portfolio_pl_alert_pct": "Portfolio P/L alert threshold % (0 = disabled)",
-          "disclosure_categories": "Disclosure category filter (empty = all)"
+          "disclosure_categories": "Disclosure category filter (empty = all)",
+          "kiwoom_key": "Kiwoom App Key",
+          "kiwoom_secret": "Kiwoom Secret Key",
+          "kiwoom_exchanges": "Kiwoom US exchanges",
+          "kiwoom_remove": "Remove Kiwoom credentials"
         },
         "data_description": {
           "opendart_api_key": "Re-validated on save. Paste a freshly rotated key here. Blank disables disclosures + name mapping",
@@ -70,13 +74,16 @@
           "include_indices": "Disabling removes sensor.fi_kospi / kosdaq",
           "include_us_indices": "Disabling removes sensor.fi_nasdaq / dow / sp500",
           "include_fx": "Disabling removes sensor.fi_usdkrw. The USD→KRW-converted portfolio totals also go offline, so keep this on if you hold US tickers",
-          "include_detailed_attrs": "Pulls deeper data for each ticker — 52-week high/low, 50-day and 200-day moving averages, day high/low/volume, dividend rate and yield, forward and trailing PE, pre-market and post-market price, market open/closed state. Trade-off: one extra Yahoo Finance request per ticker per poll. With 10 tickers that's 10 extra HTTP calls every refresh. Recommended only when you're building charts or running deeper analysis — leave off for casual price tracking."
+          "include_detailed_attrs": "Pulls deeper data for each ticker — 52-week high/low, 50-day and 200-day moving averages, day high/low/volume, dividend rate and yield, forward and trailing PE, pre-market and post-market price, market open/closed state. Trade-off: one extra Yahoo Finance request per ticker per poll. With 10 tickers that's 10 extra HTTP calls every refresh. Recommended only when you're building charts or running deeper analysis — leave off for casual price tracking.",
+          "kiwoom_key": "Optional. Enter both production keys for Korean quotes. Leave both blank to keep saved keys.",
+          "kiwoom_exchanges": "Example: AAPL:ND, IBM:NY (ND Nasdaq, NY NYSE, NA AMEX). Other US symbols use Yahoo."
         }
       }
     },
     "error": {
       "provider_busy": "The data provider is temporarily unavailable. Please try again later.",
-      "invalid_api_key": "OpenDart key is not valid. Verify it at opendart.fss.or.kr."
+      "invalid_api_key": "OpenDart key is not valid. Verify it at opendart.fss.or.kr.",
+      "invalid_kiwoom": "Check the key pair and US exchange mappings."
     }
   },
   "entity": {

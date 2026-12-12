@@ -238,7 +238,7 @@ async def ws_snapshot(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
         "entry_id": entry.entry_id,
         "provider_wait_minutes": {
             name: int((remaining + 59.999) // 60)
-            for name in ("yahoo", "dart")
+            for name in ("yahoo", "dart", "kiwoom")
             if (remaining := gate(name).resume - time.monotonic()) > 0
         },
         "initial_sync": not bool(market.data),

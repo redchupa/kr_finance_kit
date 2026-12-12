@@ -100,5 +100,8 @@ _gates = WeakKeyDictionary()
 def gate(provider):
     gates = _gates.setdefault(asyncio.get_running_loop(), {})
     if provider not in gates:
-        gates[provider] = RequestGate(gap=6) if provider == "yahoo" else RequestGate()
+        if provider == "kiwoom":
+            gates[provider] = RequestGate(gap=1, startup_spread=3)
+        else:
+            gates[provider] = RequestGate(gap=6) if provider == "yahoo" else RequestGate()
     return gates[provider]

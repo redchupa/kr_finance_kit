@@ -398,6 +398,7 @@ def _quote_row(
 ) -> dict[str, Any]:
     q = quote or {}
     row: dict[str, Any] = {
+        "source": q.get("source"),
         "price": _finite(q.get("price")),
         "change": _finite(q.get("change")),
         "change_pct": _finite(q.get("change_pct")),

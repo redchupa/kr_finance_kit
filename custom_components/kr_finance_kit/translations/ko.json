@@ -60,7 +60,11 @@
           "include_detailed_attrs": "종목 상세 정보 포함 (52주 최고/최저, 이동평균, 거래량, 배당, PER, 장 상태)",
           "target_currency_krw": "USD 자산을 KRW로 환산 (price_krw attribute 추가)",
           "portfolio_pl_alert_pct": "포트폴리오 평가손익 알림 임계값 % (0=비활성)",
-          "disclosure_categories": "공시 카테고리 필터 (선택 안 하면 전체)"
+          "disclosure_categories": "공시 카테고리 필터 (선택 안 하면 전체)",
+          "kiwoom_key": "Kiwoom App Key",
+          "kiwoom_secret": "Kiwoom Secret Key",
+          "kiwoom_exchanges": "키움 미국주식 거래소",
+          "kiwoom_remove": "키움 연결 삭제"
         },
         "data_description": {
           "opendart_api_key": "변경 시 즉시 재검증됩니다. 키 폐기/재발급 시 새 키를 여기 붙여넣고 저장하세요. 비워두면 공시 + 종목명 매핑 비활성화",
@@ -70,13 +74,16 @@
           "include_indices": "비활성화 시 sensor.fi_kospi / kosdaq sensor가 제거됩니다",
           "include_us_indices": "비활성화 시 sensor.fi_nasdaq / dow / sp500 sensor가 제거됩니다",
           "include_fx": "비활성화 시 sensor.fi_usdkrw sensor가 제거됩니다. 단, USD/KRW 환산 포트폴리오 합산 센서도 함께 비활성화되니 미국 보유 종목이 있으면 켜두시는 게 좋습니다",
-          "include_detailed_attrs": "각 종목 sensor에 깊이 있는 정보를 함께 받아옵니다 — 52주 최고/최저가, 50일·200일 이동평균선, 당일 고가/저가/거래량, 배당금·배당수익률, 주가수익비율(PER), 장 전/장 마감 후 시간외 가격, 장 상태(개장/마감). 단점: 종목 하나마다 야후 파이낸스에 데이터 요청이 한 번씩 더 들어갑니다. 종목 10개면 매 갱신마다 추가 요청 10번. 종목이 많으면 트래픽이 늘고 가끔 갱신이 느려질 수 있으니, 차트나 상세 분석이 꼭 필요할 때만 켜는 걸 추천합니다."
+          "include_detailed_attrs": "각 종목 sensor에 깊이 있는 정보를 함께 받아옵니다 — 52주 최고/최저가, 50일·200일 이동평균선, 당일 고가/저가/거래량, 배당금·배당수익률, 주가수익비율(PER), 장 전/장 마감 후 시간외 가격, 장 상태(개장/마감). 단점: 종목 하나마다 야후 파이낸스에 데이터 요청이 한 번씩 더 들어갑니다. 종목 10개면 매 갱신마다 추가 요청 10번. 종목이 많으면 트래픽이 늘고 가끔 갱신이 느려질 수 있으니, 차트나 상세 분석이 꼭 필요할 때만 켜는 걸 추천합니다.",
+          "kiwoom_key": "선택 사항. 실전 키 두 개를 입력하면 국내 주식 시세에 적용됩니다. 둘 다 비우면 기존 키를 유지합니다.",
+          "kiwoom_exchanges": "예: AAPL:ND, IBM:NY (ND 나스닥, NY 뉴욕, NA 아멕스). 미지정 종목은 Yahoo 사용."
         }
       }
     },
     "error": {
       "provider_busy": "외부 서비스 요청을 잠시 쉬고 있습니다. 잠시 후 다시 시도해 주세요.",
-      "invalid_api_key": "OpenDart 키가 유효하지 않습니다. opendart.fss.or.kr 에서 확인하세요."
+      "invalid_api_key": "OpenDart 키가 유효하지 않습니다. opendart.fss.or.kr 에서 확인하세요.",
+      "invalid_kiwoom": "키 두 개와 미국 종목 거래소 형식을 확인하세요."
     }
   },
   "entity": {

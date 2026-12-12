@@ -28,6 +28,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.selector import (
+    TextSelector, TextSelectorConfig, TextSelectorType,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -36,6 +37,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
+from .api import kiwoom
 from .api.opendart import (
     resolve_corp_codes_by_stock,
     resolve_kr_ticker_names,
@@ -256,7 +258,14 @@ _FORM_FIELDS = {
         )
     ),
 }
-_FORM_SCHEMA = vol.Schema(_FORM_FIELDS)
+_PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+_FORM_SCHEMA = vol.Schema({
+    **_FORM_FIELDS,
+    vol.Optional(kiwoom.KEY): _PASSWORD,
+    vol.Optional(kiwoom.SECRET): _PASSWORD,
+    vol.Optional(kiwoom.EXCHANGES): str,
+    vol.Optional(kiwoom.REMOVE, default=False): bool,
+})
 
 
 def _categories_in(values: Any) -> list[str]:
@@ -434,6 +443,24 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            user_input = dict(user_input)
+            key = user_input.pop(kiwoom.KEY, "").strip()
+            secret = user_input.pop(kiwoom.SECRET, "").strip()
+            remove = user_input.get(kiwoom.REMOVE, False)
+            try:
+                mapping = kiwoom.exchanges(user_input.get(kiwoom.EXCHANGES))
+                if not remove and bool(key) != bool(secret):
+                    raise ValueError
+            except ValueError:
+                return self.async_show_form(
+                    step_id="init", errors={"base": "invalid_kiwoom"},
+                    data_schema=self.add_suggested_values_to_schema(_FORM_SCHEMA, user_input),
+                    description_placeholders=_LINK_PLACEHOLDERS,
+                )
+            credentials = {
+                field: "" if remove else await seal(self.hass, value) if value else self._current(field, "")
+                for field, value in ((kiwoom.KEY, key), (kiwoom.SECRET, secret))
+            }
             api_key = (user_input.get(CONF_OPENDART_API_KEY) or "").strip()
             kr = _csv_to_list(user_input.get(CONF_KR_TICKERS))
             us, us_labels_explicit = _csv_to_tickers_and_labels(user_input.get(CONF_US_TICKERS))
@@ -471,6 +498,8 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
                         CONF_US_TICKER_LABELS: us_labels,
                         CONF_OTHER_TICKER_LABELS: other_labels,
                         CONF_OPENDART_API_KEY: encrypted_key,
+                        **credentials,
+                        kiwoom.EXCHANGES: {} if remove else mapping,
                         CONF_DISCLOSURE_CORP_CODES: corp_codes,
                         CONF_DISCLOSURE_CORP_NAMES: corp_names,
                         CONF_KR_TICKER_NAMES: ticker_names,
@@ -493,6 +522,7 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
         # way to populate input boxes — schema defaults don't show up in
         # the UI by themselves.
         suggested = user_input if user_input is not None else {
+            kiwoom.EXCHANGES: ", ".join(f"{k}:{v}" for k, v in self._current(kiwoom.EXCHANGES, {}).items()),
             CONF_OPENDART_API_KEY: await unseal(self.hass, self._current(CONF_OPENDART_API_KEY, "")),
             CONF_KR_TICKERS: _list_to_csv(self._current(CONF_KR_TICKERS, [])),
             CONF_US_TICKERS: _serialize_tickers_with_labels(

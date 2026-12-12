@@ -19,7 +19,7 @@ No dashboard YAML to write, and no brokerage account login required.
 - **Automatic Kimchi Premium** — Add both `BTC-KRW` and `BTC-USD` to see the live Korean exchange premium right at the top of the screen.
 - **Make it yours** — Choose from 13 card themes, 6 layouts (cards, list, compact, big number, heatmap, ticker tape), gain colors (red-up or green-up), section order, and mini charts. Preferences are saved per user across phone and tablet.
 - **Voice assistant and daily briefings** — Ask Home Assistant Assist for quotes or market summaries, or have daily close recaps and price alerts pushed to your phone.
-- **Free public data only** — Uses free public market quotes and OpenDart's free key. Never asks for brokerage passwords or account access.
+- Public quotes work by default. Optional Kiwoom access uses authentication and price lookups only. Finance Kit does not place orders or read balances.
 
 <table>
 <tr>
@@ -30,6 +30,14 @@ No dashboard YAML to write, and no brokerage account login required.
 </table>
 
 ---
+
+## Optional Kiwoom quotes
+
+In Home Assistant, open Settings → Devices & services → Finance Kit → Configure. Register HA’s public egress IP with Kiwoom and enter both production keys. Six-digit Korean symbols use Kiwoom automatically. Map US symbols explicitly, e.g. `AAPL:ND, IBM:NY` (ND Nasdaq, NY NYSE, NA AMEX).
+
+Prices are polled every three minutes during market hours and ten minutes otherwise. Kiwoom requests run sequentially with a 1–1.5 second pause after completion. Yahoo covers quote failures, indices, charts, search, metadata, FX and crypto. Symbol details identify Kiwoom prices. HA stores encrypted keys and keeps the token in memory. Blank fields retain saved keys. Select Remove Kiwoom credentials and save to disconnect.
+
+[Kiwoom REST API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)
 
 ## Installation
 
@@ -127,7 +135,7 @@ When connected to Home Assistant Assist with an LLM conversation agent, you can 
 <details>
 <summary><b>Does this connect to my brokerage account?</b></summary>
 
-No. It relies only on public market data and the share counts / average prices you enter yourself.
+Public quotes work by default. Optional Kiwoom access uses authentication and price lookups only. Finance Kit does not place orders or read balances.
 </details>
 
 <details>

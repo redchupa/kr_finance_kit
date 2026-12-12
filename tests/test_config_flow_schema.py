@@ -25,7 +25,10 @@ import sys
 from pathlib import Path
 
 import pytest
-import probatio
+try:
+    from probatio import to_field_list
+except ImportError:
+    from voluptuous_serialize import convert as to_field_list
 
 # Make custom_components/kr_finance_kit importable
 _ROOT = Path(__file__).resolve().parent.parent / "custom_components"
@@ -48,7 +51,7 @@ def test_form_schema_is_frontend_serializable(schema):
     ``500 Internal Server Error Server got itself in trouble``.
     """
     form_schema, custom_serializer = schema
-    result = probatio.to_field_list(form_schema, custom_serializer=custom_serializer)
+    result = to_field_list(form_schema, custom_serializer=custom_serializer)
     assert isinstance(result, list)
     assert len(result) > 0
 
@@ -59,7 +62,7 @@ def test_form_schema_each_field_has_a_type_or_selector(schema):
     render and the dialog silently breaks.
     """
     form_schema, custom_serializer = schema
-    result = probatio.to_field_list(form_schema, custom_serializer=custom_serializer)
+    result = to_field_list(form_schema, custom_serializer=custom_serializer)
     for entry in result:
         assert "name" in entry, f"field missing name: {entry}"
         assert "type" in entry or "selector" in entry, (

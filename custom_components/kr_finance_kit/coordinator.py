@@ -24,6 +24,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .api.kiwoom import Kiwoom
 from .api import opendart, yfinance_wrap
 from .const import (
     CONF_INCLUDE_DETAILED_ATTRS,
@@ -68,6 +69,7 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=SCAN_INTERVAL_MARKET),
         )
         self._entry = entry
+        self.kiwoom = Kiwoom(hass, entry.options)
         self.startup_quotes = {}
         self._failures = 0
         # Ring buffer per ticker for short-window change_pct attributes.
@@ -210,15 +212,25 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         )
                 return rows
 
+            async def stocks(tickers, market):
+                rows = {}
+                for ticker in tickers:
+                    quote = await self.kiwoom.quote(market, ticker)
+                    if quote:
+                        rows[ticker] = quote
+                    else:
+                        rows.update(await yfinance_wrap.fetch_quotes([ticker], market))
+                return rows
+
             indices = await quotes("indices", wanted_indices, yfinance_wrap.fetch_indices)
             fx = await yfinance_wrap.fetch_fx() if include_fx else {}
             if not prev and any(row.get("price") is not None for row in fx.values()):
                 self.startup_quotes.update(fx=fx, fetched_at=datetime.now(timezone.utc).isoformat())
             kr_quotes = await quotes("kr_quotes", self.kr_tickers,
-                lambda tickers: yfinance_wrap.fetch_quotes(tickers, MARKET_KR)
+                lambda tickers: stocks(tickers, MARKET_KR)
             ) if kr_open or not prev.get("kr_quotes") else prev["kr_quotes"]
             us_quotes = await quotes("us_quotes", self.us_tickers,
-                lambda tickers: yfinance_wrap.fetch_quotes(tickers, MARKET_US)
+                lambda tickers: stocks(tickers, MARKET_US)
             ) if us_open or not prev.get("us_quotes") else prev["us_quotes"]
             other_quotes = await quotes("other_quotes", self.other_tickers,
                 lambda tickers: yfinance_wrap.fetch_quotes(tickers, MARKET_OTHER))

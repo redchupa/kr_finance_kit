@@ -10,7 +10,7 @@
  * open sheet (with inputs the user is typing into) is never clobbered.
  */
 
-const PANEL_VERSION = "0.2.24";
+const PANEL_VERSION = "0.3.0";
 const LS_KEY = "kr_finance_kit.prefs";
 const LANG_OPTIONS = [
   { id: "ko", short: "KO", label: "한국어", locale: "ko-KR", upRed: true },
@@ -865,7 +865,7 @@ class KRFinancePanel extends HTMLElement {
     this.shadowRoot.getElementById("quoteSchedule").textContent = this.t("quote_schedule");
     const notice = this.shadowRoot.getElementById("providerWait");
     const waits = Object.entries(this._snap?.provider_wait_minutes || {});
-    const message = waits.map(([key, n]) => this.t("wait_notice", { provider: key === "dart" ? "OpenDart" : "Yahoo", n })).join(" ");
+    const message = waits.map(([key, n]) => this.t("wait_notice", { provider: key === "dart" ? "OpenDart" : key === "kiwoom" ? "Kiwoom" : "Yahoo", n })).join(" ");
     if (notice.textContent !== message) notice.textContent = message;
     notice.className = message ? "pad" : "";
     this._hdrSig = this._headerSig();
@@ -1730,7 +1730,7 @@ class KRFinancePanel extends HTMLElement {
         : `<p class="muted small">${esc(this.t("position_unsupported"))}</p>`}`;
     return `
       <div class="d-top">
-        <div><span class="badge">${GROUP_FLAG[it.market] || GROUP_FLAG[it.group] || "🌐"} ${esc(it.ticker)}</span>
+        <div><span class="badge">${GROUP_FLAG[it.market] || GROUP_FLAG[it.group] || "🌐"} ${esc(it.ticker)}${it.source === "Kiwoom" ? " · Kiwoom" : ""}</span>
           <span class="badge">${esc(this.t("kind_" + (it.kind || "other")))}</span>
           ${it.stale ? `<span class="badge warn">${esc(this.t("stale"))}</span>` : ""}</div>
         <div class="d-px mono" id="dpx">${esc(this._price(it.price, ccy))}</div>
