@@ -485,6 +485,14 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
         return ("⏳ 키 저장됨 — 첫 시세 조회 대기 중" if ko
                 else "⏳ Keys saved — waiting for the first quote lookup")
 
+    def _kiwoom_keys_text(self) -> str:
+        """Say plainly that keys are stored, since the password fields stay blank."""
+        ko = str(getattr(self.hass.config, "language", "") or "").startswith("ko")
+        if self._kiwoom_saved():
+            return ("🔑 저장됨 — 보안상 아래 입력 칸에는 다시 표시하지 않습니다. 키를 바꿀 때만 입력하세요."
+                    if ko else "🔑 Saved — not shown again in the fields below for security. Fill them in only to change the keys.")
+        return "없음 — 아래에 입력하세요." if ko else "None — enter them below."
+
     async def async_step_kiwoom(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         saved = self._kiwoom_saved()
         errors: dict[str, str] = {}
@@ -542,6 +550,7 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
             description_placeholders={
                 **_KIWOOM_LINKS,
                 "status": self._kiwoom_status_text(failure),
+                "keys": self._kiwoom_keys_text(),
                 "error": failure or "",
             },
             errors=errors,

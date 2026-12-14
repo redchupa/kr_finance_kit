@@ -89,6 +89,13 @@ def test_failed_check_shows_kiwoom_reason(tested):
     assert "IP not allowed" in res["description_placeholders"]["status"]
 
 
+def test_saved_keys_are_announced_even_though_fields_are_blank():
+    assert "없음" in run(_flow().async_step_kiwoom())["description_placeholders"]["keys"]
+    saved = {kiwoom.KEY: "sealed:k", kiwoom.SECRET: "sealed:s"}
+    keys = run(_flow(saved).async_step_kiwoom())["description_placeholders"]["keys"]
+    assert "저장됨" in keys and "sealed" not in keys
+
+
 def test_blank_keys_reuse_saved_pair(tested):
     saved = {**OTHER, kiwoom.KEY: "sealed:k", kiwoom.SECRET: "sealed:s"}
     res = run(_flow(saved).async_step_kiwoom({kiwoom.EXCHANGES: "IBM:NY"}))

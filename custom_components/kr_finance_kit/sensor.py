@@ -504,6 +504,12 @@ class KiwoomStatusSensor(_MarketBase):
         self._attr_suggested_object_id = f"{ENTITY_ID_PREFIX}_kiwoom_status"
         self._attr_device_info = kiwoom_device()
 
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # Kiwoom connects partway through the first refresh, which can take
+        # minutes with many tickers; show the change right away.
+        self.async_on_remove(self.coordinator.kiwoom.add_listener(self.async_write_ha_state))
+
     @property
     def native_value(self) -> str:
         return self.coordinator.kiwoom.status["state"]

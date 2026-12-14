@@ -166,6 +166,9 @@ class Kiwoom:
         # Exchanges learned from Yahoo's quote metadata (memory only).
         self.auto_exchanges = {}
         self._logged_error = None
+        # Called when state or error changes, so the status sensor does not
+        # wait for the whole (possibly long) market refresh to finish.
+        self._listeners = []
         self.status = {
             "state": STATE_WAITING if self.configured else STATE_NOT_CONFIGURED,
             "error": None,
@@ -187,14 +190,26 @@ class Kiwoom:
         if code:
             self.auto_exchanges[ticker] = code
 
+    def add_listener(self, callback):
+        """Register ``callback()`` for status changes; returns a remover."""
+        self._listeners.append(callback)
+        return lambda: self._listeners.remove(callback)
+
+    def _set_status(self, **changes):
+        before = (self.status["state"], self.status["error"])
+        self.status.update(changes)
+        if (self.status["state"], self.status["error"]) != before:
+            for callback in list(self._listeners):
+                callback()
+
     def _ok(self):
         if self.status["state"] != STATE_CONNECTED:
             LOGGER.info("Kiwoom quotes connected")
         self._logged_error = None
-        self.status.update(state=STATE_CONNECTED, error=None, last_success=_now_iso())
+        self._set_status(state=STATE_CONNECTED, error=None, last_success=_now_iso())
 
     def _fail(self, message):
-        self.status.update(state=STATE_ERROR, error=message, last_error_at=_now_iso())
+        self._set_status(state=STATE_ERROR, error=message, last_error_at=_now_iso())
         if message != self._logged_error:
             # Once per distinct reason, not once per poll.
             LOGGER.warning("Kiwoom quote lookup failed, using Yahoo instead: %s", message)

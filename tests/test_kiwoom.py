@@ -76,6 +76,8 @@ def test_status_reports_reason_and_recovers(monkeypatch):
         assert client.status["state"] == kiwoom.STATE_NOT_CONFIGURED
         client = kiwoom.Kiwoom(None, {kiwoom.KEY: "sample", kiwoom.SECRET: "sample"})
         assert client.status["state"] == kiwoom.STATE_WAITING
+        changes = []
+        remove = client.add_listener(lambda: changes.append(client.status["state"]))
         client.token = "sample"
         client.expiry = datetime.now(kiwoom.TZ_KST) + timedelta(hours=1)
         client._post = AsyncMock(side_effect=kiwoom.KiwoomError("IP not allowed (code 8005)"))
@@ -92,6 +94,12 @@ def test_status_reports_reason_and_recovers(monkeypatch):
         assert (await client.quote("KR", "005380"))["price"] == 100
         assert client.status["state"] == kiwoom.STATE_CONNECTED
         assert client.status["error"] is None and client.status["last_success"]
+        # Listeners hear state/error changes only, not every successful quote.
+        assert await client.quote("KR", "005380")
+        assert changes == [kiwoom.STATE_ERROR, kiwoom.STATE_CONNECTED]
+        remove()
+        client._fail("again")
+        assert changes == [kiwoom.STATE_ERROR, kiwoom.STATE_CONNECTED]
 
     asyncio.run(exercise())
 

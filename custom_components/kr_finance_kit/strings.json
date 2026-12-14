@@ -83,7 +83,7 @@
       },
       "kiwoom": {
         "title": "Kiwoom Securities quotes (optional)",
-        "description": "Uses the Kiwoom REST API for **current prices only** — no orders, no balances. If Kiwoom fails or doesn't cover a symbol, Yahoo is used automatically.\n\n**Status**: {status}\n\n**First-time setup**\n1. Open a Kiwoom Securities account.\n2. Sign in to the [Kiwoom OpenAPI portal]({kiwoom_portal_url}), apply for REST API access and register an app.\n3. In the app settings, allow the **public IP your Home Assistant uses to reach the internet** (the WAN IP shown on your router; or search \"what is my ip\" from the same network).\n4. Paste the **production (실전)** App Key and Secret Key below and submit. Mock-trading keys do not work.\n\nSubmitting connects to Kiwoom once to check the keys. If it fails, Kiwoom's reason is shown on this screen.\n\n**Coverage**\n• 🇰🇷 6-digit Korean stocks: automatic\n• 🇺🇸 US stocks on NASDAQ / NYSE / AMEX: exchange is detected automatically. NYSE Arca ETFs (e.g. SPY) need a manual entry below.\n• Indices, FX, crypto, charts and search: always Yahoo\n\nQuestions about keys or IP registration: [Kiwoom REST API Q&A]({kiwoom_qna_url})",
+        "description": "Uses the Kiwoom REST API for **current prices only** — no orders, no balances. If Kiwoom fails or doesn't cover a symbol, Yahoo is used automatically.\n\n**Status**: {status}\n\n**Saved keys**: {keys}\n\n**First-time setup**\n1. Open a Kiwoom Securities account.\n2. Sign in to the [Kiwoom OpenAPI portal]({kiwoom_portal_url}), apply for REST API access and register an app.\n3. In the app settings, allow the **public IP your Home Assistant uses to reach the internet** (the WAN IP shown on your router; or search \"what is my ip\" from the same network).\n4. Paste the **production (실전)** App Key and Secret Key below and submit. Mock-trading keys do not work.\n\nSubmitting connects to Kiwoom once to check the keys. If it fails, Kiwoom's reason is shown on this screen.\n\n**Coverage**\n• 🇰🇷 6-digit Korean stocks: automatic\n• 🇺🇸 US stocks on NASDAQ / NYSE / AMEX: exchange is detected automatically. NYSE Arca ETFs (e.g. SPY) need a manual entry below.\n• Indices, FX, crypto, charts and search: always Yahoo\n\nQuestions about keys or IP registration: [Kiwoom REST API Q&A]({kiwoom_qna_url})",
         "data": {
           "kiwoom_key": "App Key",
           "kiwoom_secret": "Secret Key",
@@ -91,7 +91,7 @@
           "kiwoom_remove": "Disconnect Kiwoom (delete saved keys)"
         },
         "data_description": {
-          "kiwoom_key": "Already saved? Leave both key fields blank to keep the saved keys.",
+          "kiwoom_key": "Saved keys are never shown again. Fill in both fields only to change the keys.",
           "kiwoom_secret": "Enter together with the App Key.",
           "kiwoom_exchanges": "Usually leave blank. Only for symbols the automatic detection misses, as SYMBOL:EXCHANGE, e.g. IBM:NY. ND = NASDAQ, NY = NYSE, NA = AMEX."
         }
