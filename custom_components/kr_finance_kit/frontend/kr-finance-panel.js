@@ -10,7 +10,7 @@
  * open sheet (with inputs the user is typing into) is never clobbered.
  */
 
-const PANEL_VERSION = "0.3.0";
+const PANEL_VERSION = "0.3.1";
 const LS_KEY = "kr_finance_kit.prefs";
 const LANG_OPTIONS = [
   { id: "ko", short: "KO", label: "한국어", locale: "ko-KR", upRed: true },
@@ -136,6 +136,13 @@ const I18N = {
     sec_unit: "{n}초", min_unit: "{n}분",
     reset: "기본값으로 초기화",
     reset_done: "설정을 초기화했어요",
+    s_kiwoom: "키움증권 시세",
+    kw_connected: "✅ 연결됨 — 국내·미국 주식 현재가를 키움에서 받아옵니다.",
+    kw_waiting: "⏳ 키 저장됨 — 첫 시세 조회를 기다리는 중입니다.",
+    kw_error: "⚠️ 연결 오류 — 지금은 Yahoo 시세를 씁니다.",
+    kw_off: "선택 기능: 키움 키를 연결하면 국내·미국 주식 현재가를 키움에서 받아옵니다.",
+    kw_where: "설정 → 기기 및 서비스 → Finance Kit → 구성 → 키움증권 시세 연결",
+    kw_last: "마지막 성공",
     about: "정보",
     about_text: "무료 공개 데이터(Yahoo Finance, OpenDart) 기반이며 지연될 수 있습니다. 투자 판단의 참고용으로만 사용하세요.",
     layout_cards: "카드", layout_list: "리스트", layout_compact: "컴팩트",
@@ -251,6 +258,13 @@ const I18N = {
     sec_unit: "{n}s", min_unit: "{n} min",
     reset: "Reset to defaults",
     reset_done: "Settings reset",
+    s_kiwoom: "Kiwoom quotes",
+    kw_connected: "✅ Connected — Korean and US stock prices come from Kiwoom.",
+    kw_waiting: "⏳ Keys saved — waiting for the first quote lookup.",
+    kw_error: "⚠️ Connection error — using Yahoo quotes for now.",
+    kw_off: "Optional: connect Kiwoom keys to get Korean and US stock prices from Kiwoom.",
+    kw_where: "Settings → Devices & services → Finance Kit → Configure → Kiwoom Securities quotes",
+    kw_last: "Last success",
     about: "About",
     about_text: "Built on free public data (Yahoo Finance, OpenDart) which may be delayed. For reference only — not investment advice.",
     layout_cards: "Cards", layout_list: "List", layout_compact: "Compact",
@@ -1407,8 +1421,24 @@ class KRFinancePanel extends HTMLElement {
       <div class="field inline"><span>${esc(this.t("refresh_every"))}</span>${refresh}</div>
       <p class="muted small">${esc(this.t("refresh_note"))}</p>
       <div class="field"><button class="btn" data-act="reset">${esc(this.t("reset"))}</button></div>
+      ${this._kiwoomBlock()}
       <h4>${esc(this.t("about"))}</h4>
       <p class="muted small">${esc(this.t("about_text"))}<br>Finance Kit v${esc(this._snap?.version || this._panelCfg?.config?.version || PANEL_VERSION)}</p>`;
+  }
+
+  _kiwoomBlock() {
+    const k = this._snap?.kiwoom;
+    // Unconfigured: only admins can act on it, so only they see the hint.
+    if (!k) {
+      return this.isAdmin ? `<h4>${esc(this.t("s_kiwoom"))}</h4>
+      <p class="muted small">${esc(this.t("kw_off"))}<br>${esc(this.t("kw_where"))}</p>` : "";
+    }
+    const line = this.t(k.state === "connected" ? "kw_connected" : k.state === "error" ? "kw_error" : "kw_waiting");
+    const last = k.last_success ? `<br>${esc(this.t("kw_last"))}: ${esc(new Date(k.last_success).toLocaleString())}` : "";
+    const err = k.state === "error" && k.error ? `<br><span class="mono">${esc(k.error)}</span>` : "";
+    const where = this.isAdmin && k.state !== "connected" ? `<br>${esc(this.t("kw_where"))}` : "";
+    return `<h4>${esc(this.t("s_kiwoom"))}</h4>
+      <p class="muted small">${esc(line)}${err}${last}${where}</p>`;
   }
 
   // ---- add

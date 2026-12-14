@@ -1,19 +1,57 @@
-"""Optional read-only Kiwoom REST quotes. Tokens live only in memory."""
+"""Optional read-only Kiwoom REST quotes. Tokens live only in memory.
+
+Only two endpoints are used: the OAuth token issue and the current-price
+lookups (``ka10001`` for Korean stocks, ``usa20100`` for US stocks). No
+order or balance API is ever called.
+
+Every outcome is recorded on ``Kiwoom.status`` so the diagnostic sensor,
+the sidebar panel and the options screen can tell the user *why* Kiwoom
+is or isn't being used instead of silently falling back to Yahoo.
+"""
 from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from aiohttp import ClientError
 
-from ..const import MARKET_KR, MARKET_US, TZ_KST
+from ..const import LOGGER, MARKET_KR, MARKET_US, TZ_KST
 from .pacing import Backoff, ProviderBusy, gate, retry_delay
 
 KEY = "kiwoom_key"
 SECRET = "kiwoom_secret"
 EXCHANGES = "kiwoom_exchanges"
 REMOVE = "kiwoom_remove"
+
+BASE_URL = "https://api.kiwoom.com"
+
+# Kiwoom usa20100 ``stex_tp``: ND = NASDAQ, NY = NYSE, NA = AMEX.
+EXCHANGE_CODES = ("ND", "NY", "NA")
+
+# Yahoo chart ``exchangeName`` -> Kiwoom ``stex_tp``. Only exchanges whose
+# Kiwoom code is unambiguous are listed. NYSE Arca (PCX, most big ETFs
+# such as SPY) is left out on purpose: Kiwoom's classification for it is
+# not documented, so those symbols stay on Yahoo unless the user maps
+# them by hand.
+YAHOO_TO_KIWOOM = {
+    "NMS": "ND", "NGM": "ND", "NCM": "ND",
+    "NYQ": "NY",
+    "ASE": "NA",
+}
+
+STATE_NOT_CONFIGURED = "not_configured"
+STATE_WAITING = "waiting"
+STATE_CONNECTED = "connected"
+STATE_ERROR = "error"
+
+
+class KiwoomError(Backoff):
+    """Backoff that carries the reason Kiwoom (or the network) gave."""
+
+    def __init__(self, message, seconds=900):
+        super().__init__(seconds)
+        self.message = message
 
 
 def exchanges(value):
@@ -22,7 +60,8 @@ def exchanges(value):
         if not item.strip():
             continue
         symbol, _, code = item.strip().partition(":")
-        if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,19}", symbol) or code not in ("ND", "NY", "NA"):
+        symbol, code = symbol.strip(), code.strip()
+        if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,19}", symbol) or code not in EXCHANGE_CODES:
             raise ValueError("Invalid exchange mapping")
         if symbol in result:
             raise ValueError("Duplicate symbol")
@@ -55,6 +94,68 @@ def parse_quote(data):
     }
 
 
+def _reason(data):
+    """Short human-readable reason from a Kiwoom error body."""
+    msg = str(data.get("return_msg") or "").strip() if isinstance(data, dict) else ""
+    code = data.get("return_code") if isinstance(data, dict) else None
+    if msg and code not in (None, ""):
+        return f"{msg} (code {code})"
+    return msg or (f"code {code}" if code not in (None, "") else "unexpected response")
+
+
+async def _request(session, path, body, headers):
+    try:
+        async with session.post(
+            BASE_URL + path, json=body,
+            headers={"Content-Type": "application/json;charset=UTF-8", **headers},
+            timeout=12, allow_redirects=False,
+        ) as response:
+            try:
+                data = await response.json(content_type=None)
+            except ValueError:
+                data = None
+            if response.status != 200:
+                reason = _reason(data) if isinstance(data, dict) and data.get("return_msg") else f"HTTP {response.status}"
+                raise KiwoomError(reason, retry_delay(response.headers.get("Retry-After")))
+    except (ClientError, TimeoutError):
+        raise KiwoomError("network error — api.kiwoom.com unreachable") from None
+    if not isinstance(data, dict) or str(data.get("return_code", 0)) != "0":
+        raise KiwoomError(_reason(data))
+    return data
+
+
+def _parse_token(data):
+    try:
+        expiry = datetime.strptime(data["expires_dt"], "%Y%m%d%H%M%S").replace(tzinfo=TZ_KST)
+    except (KeyError, ValueError, TypeError):
+        raise KiwoomError("token response without expiry") from None
+    token = data.get("token")
+    if not isinstance(token, str) or not token or expiry <= datetime.now(TZ_KST):
+        raise KiwoomError("token response without a valid token")
+    return token, expiry
+
+
+async def test_credentials(hass, key, secret):
+    """Issue one token with plain-text keys. Returns None or the reason.
+
+    Used by the options screen so a wrong key, an unregistered IP or a
+    mock-investment key is reported the moment the user presses submit.
+    """
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+    try:
+        _parse_token(await _request(async_get_clientsession(hass), "/oauth2/token", {
+            "grant_type": "client_credentials", "appkey": key, "secretkey": secret,
+        }, {}))
+    except KiwoomError as err:
+        return err.message
+    return None
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
 class Kiwoom:
     def __init__(self, hass, options):
         self.hass = hass
@@ -62,25 +163,51 @@ class Kiwoom:
         self.options = options
         self.token = None
         self.expiry = None
+        # Exchanges learned from Yahoo's quote metadata (memory only).
+        self.auto_exchanges = {}
+        self._logged_error = None
+        self.status = {
+            "state": STATE_WAITING if self.configured else STATE_NOT_CONFIGURED,
+            "error": None,
+            "last_success": None,
+            "last_error_at": None,
+        }
+
+    @property
+    def configured(self):
+        return bool(self.options.get(KEY) and self.options.get(SECRET))
+
+    def exchange_for(self, ticker):
+        """Kiwoom stex_tp for a US ticker: manual mapping first, then auto."""
+        manual = self.options.get(EXCHANGES) or {}
+        return manual.get(ticker) or self.auto_exchanges.get(ticker)
+
+    def learn_exchange(self, ticker, yahoo_exchange):
+        code = YAHOO_TO_KIWOOM.get(str(yahoo_exchange or "").upper())
+        if code:
+            self.auto_exchanges[ticker] = code
+
+    def _ok(self):
+        if self.status["state"] != STATE_CONNECTED:
+            LOGGER.info("Kiwoom quotes connected")
+        self._logged_error = None
+        self.status.update(state=STATE_CONNECTED, error=None, last_success=_now_iso())
+
+    def _fail(self, message):
+        self.status.update(state=STATE_ERROR, error=message, last_error_at=_now_iso())
+        if message != self._logged_error:
+            # Once per distinct reason, not once per poll.
+            LOGGER.warning("Kiwoom quote lookup failed, using Yahoo instead: %s", message)
+            self._logged_error = message
 
     async def _post(self, path, body, headers):
         from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-        session = async_get_clientsession(self.hass)
         try:
-            async with session.post(
-                "https://api.kiwoom.com" + path, json=body, headers={"Content-Type": "application/json;charset=UTF-8", **headers},
-                timeout=12, allow_redirects=False,
-            ) as response:
-                if response.status != 200:
-                    raise Backoff(retry_delay(response.headers.get("Retry-After")))
-                data = await response.json()
-        except (ClientError, ValueError, TimeoutError):
-            raise Backoff() from None
-        if not isinstance(data, dict) or str(data.get("return_code", 0)) != "0":
+            return await _request(async_get_clientsession(self.hass), path, body, headers)
+        except KiwoomError:
             self.token = None
-            raise Backoff()
-        return data
+            raise
 
     async def _authorize(self):
         from ..credentials import unseal
@@ -89,30 +216,23 @@ class Kiwoom:
             key = await unseal(self.hass, self.options[KEY])
             secret = await unseal(self.hass, self.options[SECRET])
         except Exception:
-            raise Backoff() from None
+            raise KiwoomError("saved keys cannot be decrypted — enter them again") from None
         data = await self._post("/oauth2/token", {
             "grant_type": "client_credentials", "appkey": key, "secretkey": secret,
         }, {})
-        try:
-            expiry = datetime.strptime(data["expires_dt"], "%Y%m%d%H%M%S").replace(tzinfo=TZ_KST)
-        except (KeyError, ValueError, TypeError):
-            raise Backoff() from None
-        if not isinstance(data.get("token"), str) or not data["token"] or expiry <= datetime.now(TZ_KST):
-            raise Backoff()
-        self.expiry = expiry
-        self.token = data["token"]
+        self.token, self.expiry = _parse_token(data)
 
     async def quote(self, market, ticker):
-        if not self.options.get(KEY) or not self.options.get(SECRET):
+        if not self.configured:
             return None
         if market == MARKET_KR:
             symbol = ticker.upper().removesuffix(".KS").removesuffix(".KQ")
             if not re.fullmatch(r"[0-9]{6}", symbol):
                 return None
             path, tr, body = "/api/dostk/stkinfo", "ka10001", {"stk_cd": symbol}
-        elif market == MARKET_US and ticker in self.options.get(EXCHANGES, {}):
+        elif market == MARKET_US and (exchange := self.exchange_for(ticker)):
             path, tr = "/api/us/mrkcond", "usa20100"
-            body = {"stk_cd": ticker, "stex_tp": self.options[EXCHANGES][ticker]}
+            body = {"stk_cd": ticker, "stex_tp": exchange}
         else:
             return None
 
@@ -126,6 +246,13 @@ class Kiwoom:
         try:
             if not self.token or self.expiry <= datetime.now(TZ_KST) + timedelta(minutes=1):
                 await scheduler.run(("auth", self.cache_id), 0, self._authorize)
-            return await scheduler.run(("price", self.cache_id, market, ticker), 180, fetch)
-        except (Backoff, ProviderBusy):
+            row = await scheduler.run(("price", self.cache_id, market, ticker), 180, fetch)
+        except KiwoomError as err:
+            self._fail(err.message)
             return None
+        except (Backoff, ProviderBusy):
+            # Cooldown after an earlier failure — keep the recorded reason.
+            return None
+        if row:
+            self._ok()
+        return row

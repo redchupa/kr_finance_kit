@@ -33,11 +33,39 @@ No dashboard YAML to write, and no brokerage account login required.
 
 ## Optional Kiwoom quotes
 
-In Home Assistant, open Settings → Devices & services → Finance Kit → Configure. Register HA’s public egress IP with Kiwoom and enter both production keys. Six-digit Korean symbols use Kiwoom automatically. Map US symbols explicitly, e.g. `AAPL:ND, IBM:NY` (ND Nasdaq, NY NYSE, NA AMEX).
+Finance Kit can take Korean and US stock **current prices** from the Kiwoom Securities REST API. It never places orders or reads balances. Without Kiwoom everything still works on Yahoo's public quotes.
 
-Prices are polled every three minutes during market hours and ten minutes otherwise. Kiwoom requests run sequentially with a 1–1.5 second pause after completion. Yahoo covers quote failures, indices, charts, search, metadata, FX and crypto. Symbol details identify Kiwoom prices. HA stores encrypted keys and keeps the token in memory. Blank fields retain saved keys. Select Remove Kiwoom credentials and save to disconnect.
+**1. Prepare on the Kiwoom side**
 
-[Kiwoom REST API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API)
+1. Open a Kiwoom Securities account.
+2. Sign in to the [Kiwoom OpenAPI portal](https://openapi.kiwoom.com/main/home), apply for REST API access and register an app.
+3. Add the **public IP your Home Assistant uses to reach the internet** to the app's allowed IP list. Your router shows it as the WAN IP, or search "what is my ip" from the same network.
+4. Note the **production (실전)** App Key and Secret Key. Mock-trading keys do not work.
+
+**2. Enter the keys in Home Assistant**
+
+Settings → Devices & services → Finance Kit → **Configure** → **Kiwoom Securities quotes**, paste both keys and submit. Submitting connects to Kiwoom once; if the keys or IP are wrong, Kiwoom's reason is shown right there.
+
+**3. Check that it works**
+
+- Diagnostic sensor `sensor.fi_kiwoom_status`: `Connected` / `Waiting` / `Error`. On error the `error` attribute holds the reason; `kiwoom_tickers` lists the symbols currently priced by Kiwoom.
+- Finance Kit sidebar → ⚙ Settings → **Kiwoom quotes** shows the same status.
+- Symbols priced by Kiwoom carry a `· Kiwoom` badge in their detail view.
+
+**Coverage**
+
+| Symbols | Price source |
+|---|---|
+| 6-digit Korean stocks | Kiwoom (automatic) |
+| US stocks on NASDAQ / NYSE / AMEX | Kiwoom (exchange detected automatically) |
+| NYSE Arca ETFs (e.g. SPY) | Yahoo. To use Kiwoom, add `SYMBOL:EXCHANGE` under "US exchanges, manual" (ND NASDAQ, NY NYSE, NA AMEX) |
+| Indices, FX, crypto, charts, search, details | Always Yahoo |
+
+The US exchange is read from the exchange info that comes with Yahoo's quote, so right after an HA restart US symbols use Yahoo for one refresh and switch to Kiwoom on the next.
+
+Kiwoom requests run one at a time with a 1–1.5 second pause. If a Kiwoom lookup fails, that symbol is filled from Yahoo. Keys are stored encrypted in HA and the token stays in memory. Leaving the key fields blank keeps the saved keys. To disconnect, tick **Disconnect Kiwoom** on the same screen and submit.
+
+[Kiwoom REST API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · [Kiwoom REST API Q&A](https://openapi.kiwoom.com/board/Board0201View)
 
 ## Installation
 

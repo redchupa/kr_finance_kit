@@ -216,7 +216,25 @@ def _fetch_single(symbol: str) -> dict[str, Any]:
 
     if close is None:
         return {}
+    _remember_exchange(symbol, t)
     return _quote(close, prev_close, asof, bar_count)
+
+
+# symbol -> Yahoo exchange code ("NMS", "NYQ", "ASE", ...), learned as a
+# side effect of quote fetches. Lets the optional Kiwoom path pick the
+# right US exchange without asking the user. Memory only.
+EXCHANGE_NAMES: dict[str, str] = {}
+
+
+def _remember_exchange(symbol: str, t) -> None:
+    # Read the metadata the history call above already downloaded. The
+    # public get_history_metadata() would issue an extra intraday request,
+    # so go through the private cache and silently skip if yfinance ever
+    # renames it.
+    meta = getattr(getattr(t, "_price_history", None), "_history_metadata", None)
+    name = meta.get("exchangeName") if isinstance(meta, dict) else None
+    if isinstance(name, str) and name:
+        EXCHANGE_NAMES[symbol] = name
 
 
 def _fallback_quote(symbol):

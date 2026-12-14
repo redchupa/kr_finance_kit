@@ -259,13 +259,19 @@ _FORM_FIELDS = {
     ),
 }
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
-_FORM_SCHEMA = vol.Schema({
-    **_FORM_FIELDS,
-    vol.Optional(kiwoom.KEY): _PASSWORD,
-    vol.Optional(kiwoom.SECRET): _PASSWORD,
-    vol.Optional(kiwoom.EXCHANGES): str,
-    vol.Optional(kiwoom.REMOVE, default=False): bool,
-})
+_FORM_SCHEMA = vol.Schema(_FORM_FIELDS)
+
+
+def _kiwoom_schema(saved: bool) -> vol.Schema:
+    """Kiwoom connection form. The remove box only appears once keys exist."""
+    fields = {
+        vol.Optional(kiwoom.KEY): _PASSWORD,
+        vol.Optional(kiwoom.SECRET): _PASSWORD,
+        vol.Optional(kiwoom.EXCHANGES): str,
+    }
+    if saved:
+        fields[vol.Optional(kiwoom.REMOVE, default=False)] = bool
+    return vol.Schema(fields)
 
 
 def _categories_in(values: Any) -> list[str]:
@@ -308,6 +314,10 @@ _LINK_PLACEHOLDERS = {
     "krx_search_url": "https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage",
     "naver_finance_url": "https://finance.naver.com/sise/sise_market_sum.naver",
     "yahoo_finance_url": "https://finance.yahoo.com/lookup",
+}
+_KIWOOM_LINKS = {
+    "kiwoom_portal_url": "https://openapi.kiwoom.com/main/home",
+    "kiwoom_qna_url": "https://openapi.kiwoom.com/board/Board0201View",
 }
 
 
@@ -440,27 +450,110 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
         merged = {**(self._entry.data or {}), **(self._entry.options or {})}
         return merged.get(key, default)
 
+    def _merged(self) -> dict[str, Any]:
+        return {**(self._entry.data or {}), **(self._entry.options or {})}
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Two clearly separated screens instead of one long form."""
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["general", "kiwoom"],
+            description_placeholders={"kiwoom_status": self._kiwoom_status_text()},
+        )
+
+    # ------------------------------------------------------------------
+    # Kiwoom connection
+    # ------------------------------------------------------------------
+    def _kiwoom_saved(self) -> bool:
+        return bool(self._current(kiwoom.KEY) and self._current(kiwoom.SECRET))
+
+    def _kiwoom_status_text(self, failure: str | None = None) -> str:
+        """One-line, language-aware status for the menu and Kiwoom screen."""
+        ko = str(getattr(self.hass.config, "language", "") or "").startswith("ko")
+        if failure:
+            return (f"⚠️ 연결 실패 — {failure}" if ko else f"⚠️ Connection failed — {failure}")
+        if not self._kiwoom_saved():
+            return "⚪ 미설정 (Yahoo 시세 사용 중)" if ko else "⚪ Not set up (using Yahoo quotes)"
+        store = (self.hass.data.get(DOMAIN) or {}).get(self._entry.entry_id)
+        market = store.get("market") if isinstance(store, dict) else None
+        status = getattr(getattr(market, "kiwoom", None), "status", None) or {}
+        if status.get("state") == kiwoom.STATE_CONNECTED:
+            return "✅ 연결됨" if ko else "✅ Connected"
+        if status.get("state") == kiwoom.STATE_ERROR:
+            reason = status.get("error") or "?"
+            return f"⚠️ 오류 — {reason}" if ko else f"⚠️ Error — {reason}"
+        return ("⏳ 키 저장됨 — 첫 시세 조회 대기 중" if ko
+                else "⏳ Keys saved — waiting for the first quote lookup")
+
+    async def async_step_kiwoom(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        saved = self._kiwoom_saved()
+        errors: dict[str, str] = {}
+        failure: str | None = None
+        if user_input is not None:
+            user_input = dict(user_input)
+            key = (user_input.pop(kiwoom.KEY, "") or "").strip()
+            secret = (user_input.pop(kiwoom.SECRET, "") or "").strip()
+            changes: dict[str, Any] = {}
+            if user_input.get(kiwoom.REMOVE, False):
+                changes = {kiwoom.KEY: "", kiwoom.SECRET: "", kiwoom.EXCHANGES: {}}
+            else:
+                try:
+                    mapping = kiwoom.exchanges(user_input.get(kiwoom.EXCHANGES))
+                except ValueError:
+                    errors[kiwoom.EXCHANGES] = "invalid_kiwoom_exchanges"
+                if bool(key) != bool(secret):
+                    errors["base"] = "kiwoom_key_pair"
+                elif not key and not saved:
+                    errors["base"] = "kiwoom_key_required"
+                if not errors:
+                    # Test whichever pair will be in effect after saving, so a
+                    # wrong key or an unregistered IP shows up right here.
+                    try:
+                        plain = (key, secret) if key else (
+                            await unseal(self.hass, self._current(kiwoom.KEY)),
+                            await unseal(self.hass, self._current(kiwoom.SECRET)),
+                        )
+                    except Exception:  # noqa: BLE001 — credential store lost
+                        errors["base"] = "kiwoom_key_required"
+                    else:
+                        failure = await kiwoom.test_credentials(self.hass, *plain)
+                        if failure:
+                            errors["base"] = "kiwoom_auth_failed"
+                if not errors:
+                    changes = {
+                        kiwoom.KEY: await seal(self.hass, key) if key else self._current(kiwoom.KEY),
+                        kiwoom.SECRET: await seal(self.hass, secret) if secret else self._current(kiwoom.SECRET),
+                        kiwoom.EXCHANGES: mapping,
+                    }
+            if not errors:
+                if self._editable_config() != self._opened_config:
+                    return self.async_abort(reason="config_changed")
+                return self.async_create_entry(title="", data={**self._merged(), **changes})
+            suggested = {kiwoom.EXCHANGES: user_input.get(kiwoom.EXCHANGES, "")}
+        else:
+            suggested = {
+                kiwoom.EXCHANGES: ", ".join(
+                    f"{k}:{v}" for k, v in (self._current(kiwoom.EXCHANGES, {}) or {}).items()
+                ),
+            }
+        return self.async_show_form(
+            step_id="kiwoom",
+            data_schema=self.add_suggested_values_to_schema(_kiwoom_schema(saved), suggested),
+            description_placeholders={
+                **_KIWOOM_LINKS,
+                "status": self._kiwoom_status_text(failure),
+                "error": failure or "",
+            },
+            errors=errors,
+        )
+
+    # ------------------------------------------------------------------
+    # General settings (tickers, OpenDart, toggles)
+    # ------------------------------------------------------------------
+    async def async_step_general(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = dict(user_input)
-            key = user_input.pop(kiwoom.KEY, "").strip()
-            secret = user_input.pop(kiwoom.SECRET, "").strip()
-            remove = user_input.get(kiwoom.REMOVE, False)
-            try:
-                mapping = kiwoom.exchanges(user_input.get(kiwoom.EXCHANGES))
-                if not remove and bool(key) != bool(secret):
-                    raise ValueError
-            except ValueError:
-                return self.async_show_form(
-                    step_id="init", errors={"base": "invalid_kiwoom"},
-                    data_schema=self.add_suggested_values_to_schema(_FORM_SCHEMA, user_input),
-                    description_placeholders=_LINK_PLACEHOLDERS,
-                )
-            credentials = {
-                field: "" if remove else await seal(self.hass, value) if value else self._current(field, "")
-                for field, value in ((kiwoom.KEY, key), (kiwoom.SECRET, secret))
-            }
             api_key = (user_input.get(CONF_OPENDART_API_KEY) or "").strip()
             kr = _csv_to_list(user_input.get(CONF_KR_TICKERS))
             us, us_labels_explicit = _csv_to_tickers_and_labels(user_input.get(CONF_US_TICKERS))
@@ -480,7 +573,7 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
                     )
                 except (Backoff, ProviderBusy):
                     return self.async_show_form(
-                        step_id="init", errors={"base": "provider_busy"},
+                        step_id="general", errors={"base": "provider_busy"},
                         data_schema=self.add_suggested_values_to_schema(_FORM_SCHEMA, user_input),
                         description_placeholders=_LINK_PLACEHOLDERS,
                     )
@@ -492,14 +585,15 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
                 return self.async_create_entry(
                     title="",
                     data={
+                        # Spread first so keys owned by the other screen
+                        # (Kiwoom) and future options survive this save.
+                        **self._merged(),
                         CONF_KR_TICKERS: kr,
                         CONF_US_TICKERS: us,
                         CONF_OTHER_TICKERS: other,
                         CONF_US_TICKER_LABELS: us_labels,
                         CONF_OTHER_TICKER_LABELS: other_labels,
                         CONF_OPENDART_API_KEY: encrypted_key,
-                        **credentials,
-                        kiwoom.EXCHANGES: {} if remove else mapping,
                         CONF_DISCLOSURE_CORP_CODES: corp_codes,
                         CONF_DISCLOSURE_CORP_NAMES: corp_names,
                         CONF_KR_TICKER_NAMES: ticker_names,
@@ -522,7 +616,6 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
         # way to populate input boxes — schema defaults don't show up in
         # the UI by themselves.
         suggested = user_input if user_input is not None else {
-            kiwoom.EXCHANGES: ", ".join(f"{k}:{v}" for k, v in self._current(kiwoom.EXCHANGES, {}).items()),
             CONF_OPENDART_API_KEY: await unseal(self.hass, self._current(CONF_OPENDART_API_KEY, "")),
             CONF_KR_TICKERS: _list_to_csv(self._current(CONF_KR_TICKERS, [])),
             CONF_US_TICKERS: _serialize_tickers_with_labels(
@@ -543,7 +636,7 @@ class KRFinanceKitOptionsFlow(config_entries.OptionsFlow):
             CONF_DISCLOSURE_CATEGORIES: _categories_out(self._current(CONF_DISCLOSURE_CATEGORIES, [])),
         }
         return self.async_show_form(
-            step_id="init",
+            step_id="general",
             data_schema=self.add_suggested_values_to_schema(_FORM_SCHEMA, suggested),
             description_placeholders=_LINK_PLACEHOLDERS,
             errors=errors,

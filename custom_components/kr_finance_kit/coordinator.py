@@ -69,7 +69,7 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=timedelta(seconds=SCAN_INTERVAL_MARKET),
         )
         self._entry = entry
-        self.kiwoom = Kiwoom(hass, entry.options)
+        self.kiwoom = Kiwoom(hass, {**(entry.data or {}), **(entry.options or {})})
         self.startup_quotes = {}
         self._failures = 0
         # Ring buffer per ticker for short-window change_pct attributes.
@@ -220,6 +220,11 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         rows[ticker] = quote
                     else:
                         rows.update(await yfinance_wrap.fetch_quotes([ticker], market))
+                        if market == MARKET_US:
+                            # Yahoo told us the exchange; next poll can use Kiwoom.
+                            self.kiwoom.learn_exchange(
+                                ticker, yfinance_wrap.EXCHANGE_NAMES.get(ticker)
+                            )
                 return rows
 
             indices = await quotes("indices", wanted_indices, yfinance_wrap.fetch_indices)

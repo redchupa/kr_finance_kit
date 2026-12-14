@@ -528,7 +528,7 @@ async def test_options_open_before_watchlist_change_cannot_overwrite_it():
     flow.hass = _hass(entry)
     flow.async_abort = lambda reason: {"reason": reason}
     entry.options = {CONF_US_TICKERS: ["SAMPLE"]}
-    result = await flow.async_step_init({})
+    result = await flow.async_step_general({})
     assert result == {"reason": "config_changed"}
     assert entry.options[CONF_US_TICKERS] == ["SAMPLE"]
 

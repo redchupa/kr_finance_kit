@@ -242,6 +242,11 @@ async def ws_snapshot(hass: HomeAssistant, connection, msg: dict[str, Any]) -> N
             if (remaining := gate(name).resume - time.monotonic()) > 0
         },
         "initial_sync": not bool(market.data),
+        # Optional Kiwoom quotes: None when no keys are saved.
+        "kiwoom": {
+            key: market.kiwoom.status.get(key)
+            for key in ("state", "error", "last_success")
+        } if getattr(market, "kiwoom", None) is not None and market.kiwoom.configured else None,
         "last_update_success": bool(market.last_update_success),
         "version": _state(hass).get("version"),
     })

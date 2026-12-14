@@ -69,3 +69,15 @@ def test_form_schema_each_field_has_a_type_or_selector(schema):
             f"field {entry.get('name')} has neither type nor selector — "
             f"frontend cannot render: {entry}"
         )
+
+
+@pytest.mark.parametrize("saved", [False, True])
+def test_kiwoom_schema_is_frontend_serializable(saved):
+    from homeassistant.helpers import config_validation as cv
+
+    from kr_finance_kit import config_flow
+
+    result = to_field_list(config_flow._kiwoom_schema(saved), custom_serializer=cv.custom_serializer)
+    names = [field["name"] for field in result]
+    assert names[:3] == ["kiwoom_key", "kiwoom_secret", "kiwoom_exchanges"]
+    assert ("kiwoom_remove" in names) is saved

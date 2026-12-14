@@ -47,6 +47,14 @@
     "step": {
       "init": {
         "title": "Finance Kit options",
+        "description": "Pick what to change.\n\nKiwoom quotes: {kiwoom_status}",
+        "menu_options": {
+          "general": "General settings (tickers, indices, FX, OpenDart)",
+          "kiwoom": "Kiwoom Securities quotes (optional)"
+        }
+      },
+      "general": {
+        "title": "Finance Kit options",
         "description": "Edit any value you set at install. **Saving auto-reloads the integration** so changes take effect immediately.\n\n**What changes when**:\n• **Add a KR ticker** → its price sensor appears immediately. With an OpenDart key, the disclosure binary_sensor and Korean company-name label come along automatically.\n• **Remove a KR ticker** → its sensor is removed.\n• **Clear the OpenDart key** → disclosure binary_sensors and company-name labels are disabled (price sensors keep working).\n• **Enter a new OpenDart key** → corpCode.xml is re-downloaded and corp_codes / names are re-mapped.\n\n**Where to find ticker codes (click to open)**:\n• 🇰🇷 KR (6-digit number):\n  [KRX listed company directory — kind.krx.co.kr/corpgeneral/corpList.do]({krx_search_url})\n  [Naver Finance market list — finance.naver.com/sise/sise_market_sum.naver]({naver_finance_url})\n• 🇺🇸 US (ticker symbol):\n  [Yahoo Finance Lookup — finance.yahoo.com/lookup]({yahoo_finance_url})\n• 🪙 Crypto / FX / Futures (Yahoo ticker form, fetched 24/7 regardless of market hours):\n  [Yahoo Finance Lookup — finance.yahoo.com/lookup]({yahoo_finance_url}) (same search)\n\n**Get an OpenDart key** (free, instant):\n• [Sign up — opendart.fss.or.kr/uss/umt/EgovMberInsertView.do]({opendart_signup_url})\n• [Request API key — opendart.fss.or.kr/mng/apiUseStusUser.do]({opendart_key_url})\n\nNote: holdings (quantity / avg price) are managed via the `kr_finance_kit.add_position` service, not this screen — you don't need to touch them here.",
         "data": {
           "opendart_api_key": "OpenDart API key : ~40-character key",
@@ -60,11 +68,7 @@
           "include_detailed_attrs": "Include detailed attributes (52w high/low, 50d/200d avg, day high/low, volume, dividend, PE, marketState)",
           "target_currency_krw": "Convert USD assets to KRW (adds price_krw attribute)",
           "portfolio_pl_alert_pct": "Portfolio P/L alert threshold % (0 = disabled)",
-          "disclosure_categories": "Disclosure category filter (empty = all)",
-          "kiwoom_key": "Kiwoom App Key",
-          "kiwoom_secret": "Kiwoom Secret Key",
-          "kiwoom_exchanges": "Kiwoom US exchanges",
-          "kiwoom_remove": "Remove Kiwoom credentials"
+          "disclosure_categories": "Disclosure category filter (empty = all)"
         },
         "data_description": {
           "opendart_api_key": "Re-validated on save. Paste a freshly rotated key here. Blank disables disclosures + name mapping",
@@ -74,16 +78,32 @@
           "include_indices": "Disabling removes sensor.fi_kospi / kosdaq",
           "include_us_indices": "Disabling removes sensor.fi_nasdaq / dow / sp500",
           "include_fx": "Disabling removes sensor.fi_usdkrw. The USD→KRW-converted portfolio totals also go offline, so keep this on if you hold US tickers",
-          "include_detailed_attrs": "Adds one yfinance .info call per ticker per poll. Surfaces fifty_two_week_high/low, fifty/two_hundred_day_average, regular_market_day_high/low/volume, dividend_*, forward_pe / trailing_pe, market_state, pre/post_market_price as sensor attributes",
-          "kiwoom_key": "Optional. Enter both production keys for Korean quotes. Leave both blank to keep saved keys.",
-          "kiwoom_exchanges": "Example: AAPL:ND, IBM:NY (ND Nasdaq, NY NYSE, NA AMEX). Other US symbols use Yahoo."
+          "include_detailed_attrs": "Adds one yfinance .info call per ticker per poll. Surfaces fifty_two_week_high/low, fifty/two_hundred_day_average, regular_market_day_high/low/volume, dividend_*, forward_pe / trailing_pe, market_state, pre/post_market_price as sensor attributes"
+        }
+      },
+      "kiwoom": {
+        "title": "Kiwoom Securities quotes (optional)",
+        "description": "Uses the Kiwoom REST API for **current prices only** — no orders, no balances. If Kiwoom fails or doesn't cover a symbol, Yahoo is used automatically.\n\n**Status**: {status}\n\n**First-time setup**\n1. Open a Kiwoom Securities account.\n2. Sign in to the [Kiwoom OpenAPI portal]({kiwoom_portal_url}), apply for REST API access and register an app.\n3. In the app settings, allow the **public IP your Home Assistant uses to reach the internet** (the WAN IP shown on your router; or search \"what is my ip\" from the same network).\n4. Paste the **production (실전)** App Key and Secret Key below and submit. Mock-trading keys do not work.\n\nSubmitting connects to Kiwoom once to check the keys. If it fails, Kiwoom's reason is shown on this screen.\n\n**Coverage**\n• 🇰🇷 6-digit Korean stocks: automatic\n• 🇺🇸 US stocks on NASDAQ / NYSE / AMEX: exchange is detected automatically. NYSE Arca ETFs (e.g. SPY) need a manual entry below.\n• Indices, FX, crypto, charts and search: always Yahoo\n\nQuestions about keys or IP registration: [Kiwoom REST API Q&A]({kiwoom_qna_url})",
+        "data": {
+          "kiwoom_key": "App Key",
+          "kiwoom_secret": "Secret Key",
+          "kiwoom_exchanges": "US exchanges, manual (optional)",
+          "kiwoom_remove": "Disconnect Kiwoom (delete saved keys)"
+        },
+        "data_description": {
+          "kiwoom_key": "Already saved? Leave both key fields blank to keep the saved keys.",
+          "kiwoom_secret": "Enter together with the App Key.",
+          "kiwoom_exchanges": "Usually leave blank. Only for symbols the automatic detection misses, as SYMBOL:EXCHANGE, e.g. IBM:NY. ND = NASDAQ, NY = NYSE, NA = AMEX."
         }
       }
     },
     "error": {
       "provider_busy": "The data provider is temporarily unavailable. Please try again later.",
       "invalid_api_key": "OpenDart key is not valid. Verify it at opendart.fss.or.kr.",
-      "invalid_kiwoom": "Check the key pair and US exchange mappings."
+      "kiwoom_auth_failed": "Kiwoom connection failed: {error}. Check that the keys are production keys and that Home Assistant's public IP is on the app's allowed IP list.",
+      "kiwoom_key_pair": "Enter the App Key and the Secret Key together.",
+      "kiwoom_key_required": "Enter the App Key and the Secret Key.",
+      "invalid_kiwoom_exchanges": "Use SYMBOL:EXCHANGE separated by commas, e.g. IBM:NY. Exchange must be ND, NY or NA."
     }
   },
   "selector": {

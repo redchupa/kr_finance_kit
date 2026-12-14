@@ -47,6 +47,14 @@
     "step": {
       "init": {
         "title": "Finance Kit 옵션",
+        "description": "변경할 항목을 고르세요.\n\n키움증권 시세: {kiwoom_status}",
+        "menu_options": {
+          "general": "일반 설정 (종목·지수·환율·OpenDart)",
+          "kiwoom": "키움증권 시세 연결 (선택)"
+        }
+      },
+      "general": {
+        "title": "Finance Kit 옵션",
         "description": "설치 시 입력한 값을 자유롭게 수정할 수 있습니다. **저장하면 통합이 자동으로 재시작**되며 변경 사항이 즉시 반영됩니다.\n\n**무엇이 바뀌나**:\n• 한국 종목을 **추가하면** → 시세 sensor 즉시 생성. OpenDart 키가 있으면 공시 binary_sensor와 종목명(예 삼성전자)도 자동.\n• 한국 종목을 **삭제하면** → 해당 sensor 자동 제거.\n• **OpenDart 키를 비우면** → 공시 binary_sensor와 종목명 매핑이 비활성화됩니다 (가격 sensor는 그대로 동작).\n• **OpenDart 키를 새로 입력하면** → corpCode.xml을 다시 다운로드해 종목명·corp_code를 다시 매핑합니다.\n\n**종목코드 검색 (클릭하면 바로 이동)**:\n• 🇰🇷 한국 (6자리 숫자):\n  [KRX 상장법인 목록 — kind.krx.co.kr/corpgeneral/corpList.do]({krx_search_url})\n  [네이버 금융 시세 — finance.naver.com/sise/sise_market_sum.naver]({naver_finance_url})\n• 🇺🇸 미국 (티커 심볼):\n  [Yahoo Finance Lookup — finance.yahoo.com/lookup]({yahoo_finance_url})\n• 🪙 암호화폐·환율·선물 (Yahoo ticker 형식, 시장 시간 무관 24/7 갱신):\n  [Yahoo Finance Lookup — finance.yahoo.com/lookup]({yahoo_finance_url}) (같은 검색)\n\n**OpenDart 키 발급** (무료·즉시):\n• [회원가입 — opendart.fss.or.kr/uss/umt/EgovMberInsertView.do]({opendart_signup_url})\n• [인증키 신청 — opendart.fss.or.kr/mng/apiUseStusUser.do]({opendart_key_url})\n\n참고: 보유 종목 평가손익(수량·평단가)은 옵션 화면이 아닌 `kr_finance_kit.add_position` 서비스로 관리됩니다 — 이 화면에서 손대지 않아도 됩니다.",
         "data": {
           "opendart_api_key": "OpenDart API 키 : 약 40자리 키 입력",
@@ -60,11 +68,7 @@
           "include_detailed_attrs": "종목 상세 정보 포함 (52주 최고/최저, 이동평균, 거래량, 배당, PER, 장 상태)",
           "target_currency_krw": "USD 자산을 KRW로 환산 (price_krw attribute 추가)",
           "portfolio_pl_alert_pct": "포트폴리오 평가손익 알림 임계값 % (0=비활성)",
-          "disclosure_categories": "공시 카테고리 필터 (선택 안 하면 전체)",
-          "kiwoom_key": "Kiwoom App Key",
-          "kiwoom_secret": "Kiwoom Secret Key",
-          "kiwoom_exchanges": "키움 미국주식 거래소",
-          "kiwoom_remove": "키움 연결 삭제"
+          "disclosure_categories": "공시 카테고리 필터 (선택 안 하면 전체)"
         },
         "data_description": {
           "opendart_api_key": "변경 시 즉시 재검증됩니다. 키 폐기/재발급 시 새 키를 여기 붙여넣고 저장하세요. 비워두면 공시 + 종목명 매핑 비활성화",
@@ -74,16 +78,32 @@
           "include_indices": "비활성화 시 sensor.fi_kospi / kosdaq sensor가 제거됩니다",
           "include_us_indices": "비활성화 시 sensor.fi_nasdaq / dow / sp500 sensor가 제거됩니다",
           "include_fx": "비활성화 시 sensor.fi_usdkrw sensor가 제거됩니다. 단, USD/KRW 환산 포트폴리오 합산 센서도 함께 비활성화되니 미국 보유 종목이 있으면 켜두시는 게 좋습니다",
-          "include_detailed_attrs": "각 종목 sensor에 깊이 있는 정보를 함께 받아옵니다 — 52주 최고/최저가, 50일·200일 이동평균선, 당일 고가/저가/거래량, 배당금·배당수익률, 주가수익비율(PER), 장 전/장 마감 후 시간외 가격, 장 상태(개장/마감). 단점: 종목 하나마다 야후 파이낸스에 데이터 요청이 한 번씩 더 들어갑니다. 종목 10개면 매 갱신마다 추가 요청 10번. 종목이 많으면 트래픽이 늘고 가끔 갱신이 느려질 수 있으니, 차트나 상세 분석이 꼭 필요할 때만 켜는 걸 추천합니다.",
-          "kiwoom_key": "선택 사항. 실전 키 두 개를 입력하면 국내 주식 시세에 적용됩니다. 둘 다 비우면 기존 키를 유지합니다.",
-          "kiwoom_exchanges": "예: AAPL:ND, IBM:NY (ND 나스닥, NY 뉴욕, NA 아멕스). 미지정 종목은 Yahoo 사용."
+          "include_detailed_attrs": "각 종목 sensor에 깊이 있는 정보를 함께 받아옵니다 — 52주 최고/최저가, 50일·200일 이동평균선, 당일 고가/저가/거래량, 배당금·배당수익률, 주가수익비율(PER), 장 전/장 마감 후 시간외 가격, 장 상태(개장/마감). 단점: 종목 하나마다 야후 파이낸스에 데이터 요청이 한 번씩 더 들어갑니다. 종목 10개면 매 갱신마다 추가 요청 10번. 종목이 많으면 트래픽이 늘고 가끔 갱신이 느려질 수 있으니, 차트나 상세 분석이 꼭 필요할 때만 켜는 걸 추천합니다."
+        }
+      },
+      "kiwoom": {
+        "title": "키움증권 시세 연결 (선택)",
+        "description": "키움증권 REST API로 **현재가만** 조회합니다. 주문과 잔고 조회는 하지 않습니다. 키움 연결이 실패하거나 키움이 지원하지 않는 종목은 자동으로 Yahoo 시세를 씁니다.\n\n**현재 상태**: {status}\n\n**처음 연결하는 순서**\n1. 키움증권 계좌를 개설합니다.\n2. [키움 OpenAPI 포털]({kiwoom_portal_url})에 로그인해 REST API 사용을 신청하고 앱을 등록합니다.\n3. 앱 설정의 허용 IP에 **Home Assistant가 인터넷에 접속하는 공인 IP**를 등록합니다. 공유기 관리 화면의 WAN IP를 보거나, 같은 네트워크에서 'what is my ip'를 검색하면 나옵니다.\n4. **실전투자용** App Key와 Secret Key를 아래에 붙여넣고 제출합니다. 모의투자 키로는 연결되지 않습니다.\n\n제출하면 키움에 한 번 접속해 키를 확인합니다. 실패하면 키움이 보낸 사유가 이 화면에 표시됩니다.\n\n**적용 범위**\n• 🇰🇷 6자리 국내 종목: 자동 적용\n• 🇺🇸 나스닥·뉴욕·아멕스 상장 미국 종목: 거래소를 자동으로 찾습니다. SPY 같은 NYSE Arca ETF는 아래 '거래소 직접 지정'에 적어야 합니다.\n• 지수·환율·코인·차트·검색: 항상 Yahoo\n\n키 발급이나 IP 등록 문의: [키움 REST API Q&A]({kiwoom_qna_url})",
+        "data": {
+          "kiwoom_key": "App Key",
+          "kiwoom_secret": "Secret Key",
+          "kiwoom_exchanges": "미국 거래소 직접 지정 (선택)",
+          "kiwoom_remove": "키움 연결 해제 (저장된 키 삭제)"
+        },
+        "data_description": {
+          "kiwoom_key": "이미 저장했다면 두 칸 모두 비워 두세요. 저장된 키를 그대로 씁니다.",
+          "kiwoom_secret": "App Key와 함께 입력합니다.",
+          "kiwoom_exchanges": "보통은 비워 두면 됩니다. 자동으로 못 찾는 종목만 '종목:거래소' 형식으로 적으세요. 예: IBM:NY. ND=나스닥, NY=뉴욕, NA=아멕스."
         }
       }
     },
     "error": {
       "provider_busy": "외부 서비스 요청을 잠시 쉬고 있습니다. 잠시 후 다시 시도해 주세요.",
       "invalid_api_key": "OpenDart 키가 유효하지 않습니다. opendart.fss.or.kr 에서 확인하세요.",
-      "invalid_kiwoom": "키 두 개와 미국 종목 거래소 형식을 확인하세요."
+      "kiwoom_auth_failed": "키움 연결 실패: {error}. 실전투자용 키인지, 앱 허용 IP에 HA의 공인 IP가 등록됐는지 확인하세요.",
+      "kiwoom_key_pair": "App Key와 Secret Key를 함께 입력하세요.",
+      "kiwoom_key_required": "App Key와 Secret Key를 입력하세요.",
+      "invalid_kiwoom_exchanges": "'종목:거래소'를 쉼표로 구분해 적으세요. 예: IBM:NY. 거래소는 ND·NY·NA만 됩니다."
     }
   },
   "entity": {
@@ -105,6 +125,15 @@
       },
       "portfolio_krw_pl": {
         "name": "총 평가손익 (KRW 환산)"
+      },
+      "kiwoom_status": {
+        "name": "연결 상태",
+        "state": {
+          "not_configured": "미설정",
+          "waiting": "대기 중",
+          "connected": "연결됨",
+          "error": "오류"
+        }
       }
     },
     "binary_sensor": {

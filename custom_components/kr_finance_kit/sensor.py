@@ -5,8 +5,9 @@ import math
 import re
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -29,8 +30,9 @@ from .const import (
     MARKET_US,
     US_INDICES,
 )
+from .api import kiwoom
 from .coordinator import MarketCoordinator
-from .device import global_market_device, market_device, portfolio_device, ticker_device, us_market_device
+from .device import global_market_device, kiwoom_device, market_device, portfolio_device, ticker_device, us_market_device
 from .portfolio import compute_totals
 
 
@@ -241,6 +243,9 @@ async def async_setup_entry(
             PortfolioKRWTotalSensor(market),
             PortfolioKRWPLSensor(market),
         ]
+
+    if market.kiwoom.configured:
+        entities.append(KiwoomStatusSensor(market))
 
     if entities:
         async_add_entities(entities)
@@ -474,3 +479,52 @@ class PortfolioKRWPLSensor(_PortfolioBase):
         # that's the single "everything rolled up" handle most
         # dashboards already template against.
         return {"positions": _positions_breakdown(self.coordinator)}
+
+
+class KiwoomStatusSensor(_MarketBase):
+    """Shows whether the optional Kiwoom quotes actually work, and why not.
+
+    Only created when Kiwoom keys are saved. State is one of
+    not_configured / waiting / connected / error; the attributes list the
+    reason Kiwoom gave and which tickers are currently served by Kiwoom.
+    """
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:connection"
+    _attr_options = [
+        kiwoom.STATE_NOT_CONFIGURED, kiwoom.STATE_WAITING,
+        kiwoom.STATE_CONNECTED, kiwoom.STATE_ERROR,
+    ]
+    _attr_translation_key = "kiwoom_status"
+
+    def __init__(self, coordinator: MarketCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_kiwoom_status"
+        self._attr_suggested_object_id = f"{ENTITY_ID_PREFIX}_kiwoom_status"
+        self._attr_device_info = kiwoom_device()
+
+    @property
+    def native_value(self) -> str:
+        return self.coordinator.kiwoom.status["state"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        client = self.coordinator.kiwoom
+        status = client.status
+        data = self.coordinator.data or {}
+        via_kiwoom = [
+            ticker
+            for group in ("kr_quotes", "us_quotes")
+            for ticker, quote in (data.get(group) or {}).items()
+            if isinstance(quote, dict) and quote.get("source") == "Kiwoom"
+        ]
+        us_exchanges = {t: client.exchange_for(t) for t in self.coordinator.us_tickers}
+        return {
+            "error": status.get("error"),
+            "last_success": status.get("last_success"),
+            "last_error_at": status.get("last_error_at"),
+            "kiwoom_tickers": via_kiwoom,
+            "us_exchanges": {t: code for t, code in us_exchanges.items() if code},
+            "us_exchange_unknown": [t for t, code in us_exchanges.items() if not code],
+        }

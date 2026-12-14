@@ -56,3 +56,7 @@ def disclosure_device(corp_code: str, label: str | None = None) -> DeviceInfo:
 
 def portfolio_device() -> DeviceInfo:
     return _device("portfolio", "Portfolio")
+
+
+def kiwoom_device() -> DeviceInfo:
+    return _device("kiwoom", "Kiwoom")
