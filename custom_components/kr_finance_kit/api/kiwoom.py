@@ -2,7 +2,9 @@
 
 Only two endpoints are used: the OAuth token issue and the current-price
 lookups (``ka10001`` for Korean stocks, ``usa20100`` for US stocks). No
-order or balance API is ever called.
+order or balance API is ever called. The ka10001 answer also carries the
+day range, volume, 250-day range and valuation figures, which are kept on
+the quote row at no extra request.
 
 Every outcome is recorded on ``Kiwoom.status`` so the diagnostic sensor,
 the sidebar panel and the options screen can tell the user *why* Kiwoom
@@ -92,6 +94,42 @@ def parse_quote(data):
         "prev_close": price - change if change is not None else None,
         "source": "Kiwoom",
     }
+
+
+# ka10001 fields copied into the quote row (attribute name -> Kiwoom field).
+# Prices carry a +/- sign for the direction against the previous close, so
+# only their size is kept; 0 or blank means "not traded yet" and is left out.
+_KR_PRICES = {
+    "open_price": "open_pric", "high_price": "high_pric", "low_price": "low_pric",
+    "upper_limit": "upl_pric", "lower_limit": "lst_pric",
+    "high_250d": "250hgst", "low_250d": "250lwst",
+}
+# Valuation figures keep their sign (EPS can be negative). Kiwoom notes PER
+# and ROE come from an outside vendor and change about once a week.
+_KR_RATIOS = {"per": "per", "pbr": "pbr", "eps": "eps", "roe": "roe", "bps": "bps"}
+
+
+def parse_kr_details(data):
+    """Extra ka10001 fields: day range, volume, 250-day range, valuation."""
+    out = {}
+    for name, field in _KR_PRICES.items():
+        value = _number(data.get(field))
+        if value:
+            out[name] = abs(value)
+    for name, field in _KR_RATIOS.items():
+        value = _number(data.get(field))
+        if value:
+            out[name] = value
+    volume = _number(data.get("trde_qty"))
+    if volume is not None:
+        out["volume"] = int(abs(volume))
+    cap = _number(data.get("mac"))
+    if cap:
+        out["market_cap"] = int(abs(cap) * 100_000_000)  # Kiwoom: 억원
+    foreign = _number(data.get("for_exh_rt"))
+    if foreign is not None:
+        out["foreign_ratio"] = abs(foreign)
+    return out
 
 
 def _reason(data):
@@ -260,7 +298,13 @@ class Kiwoom:
             data = await self._post(path, body, {
                 "api-id": tr, "authorization": "Bearer " + self.token,
             })
-            return parse_quote(data)
+            row = parse_quote(data)
+            if row:
+                if tr == "ka10001":
+                    row.update(parse_kr_details(data))
+                # When Kiwoom answered; a cached row keeps its first time.
+                row["updated_at"] = _now_iso()
+            return row
 
         scheduler = gate("kiwoom")
         try:

@@ -10,7 +10,7 @@
  * open sheet (with inputs the user is typing into) is never clobbered.
  */
 
-const PANEL_VERSION = "0.3.3";
+const PANEL_VERSION = "0.3.4";
 const LS_KEY = "kr_finance_kit.prefs";
 const LANG_OPTIONS = [
   { id: "ko", short: "KO", label: "한국어", locale: "ko-KR", upRed: true },
@@ -102,6 +102,8 @@ const I18N = {
     // detail
     prev_close: "전일 종가", day_range: "일중 범위", w52: "52주 범위", volume: "거래량",
     per: "PER", div_yield: "배당수익률", krw_price: "원화 환산",
+    open_price: "시가", market_cap: "시가총액", pbr: "PBR", foreign_ratio: "외국인 소진율",
+    price_limits: "상한가 / 하한가", kiwoom_note: "키움 기준 · 52주는 최근 250거래일",
     my_position: "내 보유",
     price_alert: "🔔 가격 알림 (선택)",
     alert_high: "목표가 (이상)",
@@ -225,6 +227,8 @@ const I18N = {
     force_remove: "Remove with holding",
     prev_close: "Prev close", day_range: "Day range", w52: "52-week range", volume: "Volume",
     per: "P/E", div_yield: "Div. yield", krw_price: "In KRW",
+    open_price: "Open", market_cap: "Market cap", pbr: "P/B", foreign_ratio: "Foreign ownership",
+    price_limits: "Upper / lower limit", kiwoom_note: "From Kiwoom · 52-week = last 250 trading days",
     my_position: "My position",
     price_alert: "🔔 Price alert (optional)",
     alert_high: "Target (≥)",
@@ -962,16 +966,23 @@ class KRFinancePanel extends HTMLElement {
     const pad = (n) => String(n).padStart(2, "0");
     return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
   }
+  _ago(iso) {
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    return s < 60 ? this.t("ago_s", { n: s }) : s < 3600 ? this.t("ago_m", { n: Math.floor(s / 60) }) : this.t("ago_h", { n: Math.floor(s / 3600) });
+  }
   _agoText() {
     const iso = this._snap?.fetched_at;
     if (!iso) return this._error ? `⚠ ${this._error}` : "";
-    const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
-    const ago = s < 60 ? this.t("ago_s", { n: s }) : s < 3600 ? this.t("ago_m", { n: Math.floor(s / 60) }) : this.t("ago_h", { n: Math.floor(s / 3600) });
-    return `${this.t("updated")} ${ago}`;
+    // Kiwoom stocks are re-quoted every minute in market hours, between the
+    // full refreshes that fetched_at reports. Shown only while it is recent.
+    const kw = this._snap?.kiwoom_at;
+    const kwPart = kw && Date.now() - new Date(kw).getTime() < 5 * 60 * 1000 ? ` · Kiwoom ${this._ago(kw)}` : "";
+    return `${this.t("updated")} ${this._ago(iso)}${kwPart}`;
   }
   _tick() {
     const root = this.shadowRoot;
     root.querySelectorAll("[data-ago]").forEach((el) => { el.textContent = this._agoText(); });
+    root.querySelectorAll("[data-kwago]").forEach((el) => { el.textContent = this._ago(el.dataset.kwago); });
     root.querySelectorAll("[data-countdown]").forEach((el) => {
       const target = new Date(el.dataset.countdown).getTime();
       const key = el.dataset.open === "1" ? "until_close" : "until_open";
@@ -1709,15 +1720,30 @@ class KRFinancePanel extends HTMLElement {
       return `<div class="range"><span class="mono small">${esc(this._price(lo, ccy))}</span>
         <span class="range-bar"><i style="left:${pos}%"></i></span><span class="mono small">${esc(this._price(hi, ccy))}</span></div>`;
     };
+    const kw = it.source === "Kiwoom";
+    // Remembered so a live refresh can tell when these stats went stale.
+    st.kwSig = this._kwSig(it);
+    const pick = (kiwoomValue, yahooValue) => (kw && kiwoomValue != null ? kiwoomValue : yahooValue);
+    const volume = pick(it.volume, info.regularMarketVolume);
+    const per = pick(it.per, info.trailingPE);
+    const ratio = (v) => esc(this._num(v, { maximumFractionDigits: 2 }));
     const stats = [
       stat(this.t("prev_close"), it.prev_close != null ? esc(this._price(it.prev_close, ccy)) : ""),
+      stat(this.t("open_price"), kw && it.open_price != null ? esc(this._price(it.open_price, ccy)) : ""),
       stat(this.t("krw_price"), it.price_krw != null ? esc(this._price(it.price_krw, "KRW")) : ""),
-      stat(this.t("volume"), info.regularMarketVolume != null ? esc(this._num(info.regularMarketVolume, { notation: "compact" })) : ""),
-      stat(this.t("per"), info.trailingPE != null ? esc(this._num(info.trailingPE, { maximumFractionDigits: 1 })) : ""),
+      stat(this.t("volume"), volume != null ? esc(this._num(volume, { notation: "compact" })) : ""),
+      stat(this.t("market_cap"), kw && it.market_cap != null ? esc(this._num(it.market_cap, { notation: "compact", maximumFractionDigits: 1 })) : ""),
+      stat(this.t("per"), per != null ? esc(this._num(per, { maximumFractionDigits: 1 })) : ""),
+      stat(this.t("pbr"), kw && it.pbr != null ? ratio(it.pbr) : ""),
+      stat(this.t("foreign_ratio"), kw && it.foreign_ratio != null ? ratio(it.foreign_ratio) + "%" : ""),
       stat(this.t("div_yield"), info.dividendYield != null ? esc(this._num(info.dividendYield, { maximumFractionDigits: 2 })) + "%" : ""),
+      stat(this.t("price_limits"), kw && it.upper_limit != null && it.lower_limit != null
+        ? `${esc(this._price(it.upper_limit, ccy))} / ${esc(this._price(it.lower_limit, ccy))}` : ""),
     ].join("");
-    const dayRange = range(info.regularMarketDayLow, info.regularMarketDayHigh, it.price);
-    const wkRange = range(info.fiftyTwoWeekLow, info.fiftyTwoWeekHigh, it.price);
+    const dayRange = range(pick(it.low_price, info.regularMarketDayLow), pick(it.high_price, info.regularMarketDayHigh), it.price);
+    const wkRange = range(pick(it.low_250d, info.fiftyTwoWeekLow), pick(it.high_250d, info.fiftyTwoWeekHigh), it.price);
+    const kwNote = kw && (it.high_price != null || it.high_250d != null || it.volume != null)
+      ? `<p class="muted small">${esc(this.t("kiwoom_note"))}</p>` : "";
     const series = (this._spark[period] || {})[it.hkey];
     const failed = this._sparkFailed.has(period + it.hkey);
     const pos = (this._snap.portfolio?.positions || []).find((p) => p.market === it.market && p.ticker === it.ticker);
@@ -1760,7 +1786,7 @@ class KRFinancePanel extends HTMLElement {
         : `<p class="muted small">${esc(this.t("position_unsupported"))}</p>`}`;
     return `
       <div class="d-top">
-        <div><span class="badge">${GROUP_FLAG[it.market] || GROUP_FLAG[it.group] || "🌐"} ${esc(it.ticker)}${it.source === "Kiwoom" ? " · Kiwoom" : ""}</span>
+        <div><span class="badge">${GROUP_FLAG[it.market] || GROUP_FLAG[it.group] || "🌐"} ${esc(it.ticker)}${kw ? ` · Kiwoom${it.updated_at ? ` · <span data-kwago="${esc(it.updated_at)}">${esc(this._ago(it.updated_at))}</span>` : ""}` : ""}</span>
           <span class="badge">${esc(this.t("kind_" + (it.kind || "other")))}</span>
           ${it.stale ? `<span class="badge warn">${esc(this.t("stale"))}</span>` : ""}</div>
         <div class="d-px mono" id="dpx">${esc(this._price(it.price, ccy))}</div>
@@ -1771,6 +1797,7 @@ class KRFinancePanel extends HTMLElement {
       ${dayRange ? `<div class="muted small">${esc(this.t("day_range"))}</div>${dayRange}` : ""}
       ${wkRange ? `<div class="muted small">${esc(this.t("w52"))}</div>${wkRange}` : ""}
       <div class="stats">${stats}</div>
+      ${kwNote}
       ${holding}
       <div class="btn-row">
         ${it.entity_id ? `<button class="btn" data-act="moreinfo" data-eid="${esc(it.entity_id)}">📈 ${esc(this.t("open_history"))}</button>` : ""}
@@ -1805,11 +1832,26 @@ class KRFinancePanel extends HTMLElement {
     const sb = r.querySelector(".sheet-b");
     if (sb) sb.scrollTop = scroll;
   }
+  _kwSig(it) {
+    return it.source === "Kiwoom"
+      ? [it.volume, it.open_price, it.high_price, it.low_price, it.market_cap, it.foreign_ratio].join("|") : "";
+  }
   _refreshDetailLive() {
     const it = this._findItem(this._sheet.key);
     const r = this.shadowRoot;
     if (!it) return;
+    // Kiwoom volume/range moved: redraw the sheet, unless the user is typing in it.
+    const typing = r.activeElement && r.activeElement.closest?.(".sheet-b") && /INPUT|TEXTAREA|SELECT/.test(r.activeElement.tagName);
+    if (this._sheet.kwSig !== undefined && this._kwSig(it) !== this._sheet.kwSig && !typing) {
+      this._renderDetailKeepInputs();
+      return;
+    }
     const px = r.getElementById("dpx"), chg = r.getElementById("dchg");
+    const kwAgo = r.querySelector("[data-kwago]");
+    if (kwAgo && it.updated_at) {
+      kwAgo.dataset.kwago = it.updated_at;
+      kwAgo.textContent = this._ago(it.updated_at);
+    }
     if (px) px.textContent = this._price(it.price, it.currency);
     if (chg) {
       chg.className = `d-chg mono ${this._dir(it.change_pct)}`;

@@ -33,7 +33,7 @@ No dashboard YAML to write, and no brokerage account login required.
 
 ## Optional Kiwoom quotes
 
-Finance Kit can take Korean and US stock **current prices** from the Kiwoom Securities REST API. It never places orders or reads balances. Without Kiwoom everything still works on Yahoo's public quotes.
+Finance Kit can take Korean and US stock **current prices** (plus, for Korean stocks, the details in the same answer) from the Kiwoom Securities REST API. It never places orders or reads balances. Without Kiwoom everything still works on Yahoo's public quotes.
 
 **1. Prepare on the Kiwoom side**
 
@@ -50,7 +50,7 @@ Settings → Devices & services → Finance Kit → **Configure** → **Kiwoom S
 
 - Diagnostic sensor `sensor.fi_kiwoom_status`: `Connected` / `Waiting` / `Error`. On error the `error` attribute holds the reason; `kiwoom_tickers` lists the symbols currently priced by Kiwoom.
 - Finance Kit sidebar → ⚙ Settings → **Kiwoom quotes** shows the same status.
-- Symbols priced by Kiwoom carry a `· Kiwoom` badge in their detail view.
+- Symbols priced by Kiwoom carry a badge such as `· Kiwoom · 20s ago` in their detail view; the time is when Kiwoom last answered. The header's `Updated 2m ago · Kiwoom 15s ago` means the same.
 
 **Coverage**
 
@@ -64,6 +64,21 @@ Settings → Devices & services → Finance Kit → **Configure** → **Kiwoom S
 The US exchange is read from the exchange info that comes with Yahoo's quote, so right after an HA restart US symbols use Yahoo for one refresh and switch to Kiwoom on the next.
 
 **While a market is open, Kiwoom-served stocks refresh every minute** (indices, FX, crypto and other Yahoo items keep the usual 3 minutes in market hours, 10 minutes otherwise). If one round takes longer than a minute because of many symbols, the next round is skipped, so the interval stretches on its own. Kiwoom requests run one at a time with a 1–1.5 second pause. If a Kiwoom lookup fails, that symbol is filled from Yahoo. Keys are stored encrypted in HA and the token stays in memory. Leaving the key fields blank keeps the saved keys. To disconnect, tick **Disconnect Kiwoom** on the same screen and submit.
+
+**Korean stocks also get their details from Kiwoom.** They come in the same answer as the price, so no extra request is made. They show in the stock's detail view and as sensor attributes.
+
+| Sensor attribute | Meaning |
+|---|---|
+| `open_price` / `high_price` / `low_price` | Today's open, high and low (absent before the open) |
+| `volume` | Today's volume (shares) |
+| `high_250d` / `low_250d` | High and low of the last 250 trading days (shown as the 52-week range) |
+| `upper_limit` / `lower_limit` | Daily upper and lower price limit |
+| `market_cap` | Market cap (KRW) |
+| `foreign_ratio` | Foreign ownership limit used (%) |
+| `per` / `pbr` / `eps` / `roe` / `bps` | Valuation. Per Kiwoom, P/E and ROE come from an outside vendor and change about once a week or in earnings season |
+| `updated_at` | When Kiwoom answered (not kept in history) |
+
+US stocks get only the price and change from Kiwoom.
 
 [Kiwoom REST API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · [Kiwoom REST API Q&A](https://openapi.kiwoom.com/board/Board0201View)
 

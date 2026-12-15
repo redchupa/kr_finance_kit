@@ -45,6 +45,8 @@ class FinanceQueryTool(llm.Tool):
         "Query Korean finance data. query_type values: "
         + ", ".join(QUERY_TYPES)
         + ". 'top_movers' takes optional 'limit'. 'disclosure_for_ticker' takes 'ticker'."
+        " Korean quotes from Kiwoom may also carry market_cap (KRW), volume (shares),"
+        " foreign_ratio (%), high_250d/low_250d (last 250 trading days) and per/pbr."
     )
     parameters = vol.Schema(
         {

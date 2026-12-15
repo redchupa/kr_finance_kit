@@ -324,6 +324,9 @@ class QuoteSensor(_MarketBase):
     # makes HA use the device name as the friendly name. Setting an entity
     # name here would produce "삼성전자 삼성전자" duplication.
     _attr_name = None
+    # Kiwoom stamps every answer with its time; it says nothing about the
+    # price, so it is not kept in history.
+    _unrecorded_attributes = frozenset({"updated_at"})
 
     def __init__(
         self,

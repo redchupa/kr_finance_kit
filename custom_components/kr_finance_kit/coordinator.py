@@ -59,6 +59,13 @@ from .api.yfinance_wrap import INDEX_TICKERS, FX_TICKERS, normalize_kr_ticker
 from .market_hours import any_market_open, is_kr_market_open, is_us_market_open
 
 
+def _without_time(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A quote row minus the Kiwoom answer time, for change detection."""
+    if not isinstance(row, dict):
+        return row
+    return {k: v for k, v in row.items() if k != "updated_at"}
+
+
 class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Indices, FX, and per-ticker quotes via yfinance."""
 
@@ -327,19 +334,32 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         self._kiwoom_busy = True
         fresh: dict[str, dict[str, Any]] = {}
+        answered: dict[str, dict[str, Any]] = {}
         try:
             for group, market, tickers in groups:
                 for ticker in tickers:
                     quote = await self.kiwoom.quote(market, ticker)
                     current = ((self.data or {}).get(group) or {}).get(ticker)
-                    # Skip failures and unchanged (cached) rows: no duplicate
-                    # history samples, no needless state writes.
-                    if quote and quote != current:
+                    if not quote or quote == current:
+                        continue  # failed, or the same cached row
+                    if _without_time(quote) == _without_time(current):
+                        # Kiwoom answered but nothing moved: only the answer
+                        # time is new. No history sample, no state write.
+                        answered.setdefault(group, {})[ticker] = quote
+                    else:
                         fresh.setdefault(group, {})[ticker] = quote
         finally:
             self._kiwoom_busy = False
         latest = self.data
-        if not fresh or not latest:
+        if not latest:
+            return
+        # Quietly keep the newer answer time for the panel's "Kiwoom N ago".
+        for group, rows in answered.items():
+            current_rows = latest.get(group) or {}
+            for ticker, row in rows.items():
+                if _without_time(current_rows.get(ticker)) == _without_time(row):
+                    current_rows[ticker] = row
+        if not fresh:
             return
         # Merge into whatever is current now: a full refresh may have landed
         # while this round was waiting on Kiwoom.

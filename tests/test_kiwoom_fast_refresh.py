@@ -241,3 +241,39 @@ def test_older_fast_rows_do_not_override_a_full_refresh():
     assert coord._keep_newer_fast_rows("kr_quotes", rows, since=10.0) is rows
     coord._fast_rows["kr_quotes"]["005930"] = (20.0, {"price": 3})
     assert coord._keep_newer_fast_rows("kr_quotes", rows, since=10.0) == {"005930": {"price": 3}}
+
+
+class StampedKiwoom(FakeKiwoom):
+    """Like the real client: every fresh answer carries a new updated_at."""
+
+    def __init__(self, prices, stamp):
+        super().__init__(prices)
+        self.stamp = stamp
+
+    async def quote(self, market, ticker):
+        row = await super().quote(market, ticker)
+        if row:
+            row["updated_at"] = self.stamp
+        return row
+
+
+def test_new_answer_time_alone_is_not_a_price_change(hours):
+    data = base_data()
+    data["kr_quotes"]["005930"] = {"price": 100, "source": "Kiwoom", "updated_at": "t1"}
+    data["kr_quotes"]["000660"] = {"price": 200, "source": "Kiwoom", "updated_at": "t1"}
+    coord = make(data, StampedKiwoom({"005930": 100, "000660": 200}, "t2"))
+    run(coord.async_refresh_kiwoom())
+    # Nothing moved: no history sample, no listener call, no fast-row record...
+    assert coord._price_history == {} and coord.notified == 0 and coord._fast_rows == {}
+    # ...but the panel still sees when Kiwoom last answered.
+    assert coord.data["kr_quotes"]["005930"]["updated_at"] == "t2"
+    assert coord.data["kr_quotes"]["000660"]["price"] == 200
+
+
+def test_answer_time_rides_along_with_a_real_change(hours):
+    data = base_data()
+    data["kr_quotes"]["005930"] = {"price": 100, "source": "Kiwoom", "updated_at": "t1"}
+    coord = make(data, StampedKiwoom({"005930": 101}, "t2"))
+    run(coord.async_refresh_kiwoom())
+    assert coord.data["kr_quotes"]["005930"] == {"price": 101, "source": "Kiwoom", "updated_at": "t2"}
+    assert coord.notified == 1 and "005930" in coord._price_history

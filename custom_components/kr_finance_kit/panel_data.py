@@ -384,6 +384,14 @@ _INFO_KEYS = (
     "trailingPE", "dividendYield", "preMarketPrice", "postMarketPrice",
 )
 
+# Extra fields a Kiwoom quote row carries (see api/kiwoom.parse_kr_details)
+# plus the time Kiwoom answered. Yahoo rows never have them.
+_KIWOOM_KEYS = (
+    "open_price", "high_price", "low_price", "upper_limit", "lower_limit",
+    "high_250d", "low_250d", "volume", "market_cap", "foreign_ratio",
+    "per", "pbr", "eps", "roe", "bps", "updated_at",
+)
+
 _INDEX_GROUP = {
     **{i: MARKET_KR for i in KR_INDICES},
     **{i: MARKET_US for i in US_INDICES},
@@ -406,6 +414,10 @@ def _quote_row(
         "asof": q.get("asof"),
         "stale": bool(q.get("stale", False)),
     }
+    for k in _KIWOOM_KEYS:
+        v = q.get(k)
+        if v is not None:
+            row[k] = v
     extra = {}
     for k in _INFO_KEYS:
         v = (info or {}).get(k)
@@ -549,6 +561,13 @@ def build_snapshot(
     return {
         "ready": bool(d),
         "fetched_at": d.get("fetched_at"),
+        # Newest Kiwoom answer among the stocks, so the header can show the
+        # one-minute in-market refresh that ``fetched_at`` does not cover.
+        "kiwoom_at": max(
+            (q["updated_at"] for q in quotes
+             if q.get("source") == "Kiwoom" and isinstance(q.get("updated_at"), str)),
+            default=None,
+        ),
         "sessions": {
             MARKET_KR: next_session_change(MARKET_KR, now),
             MARKET_US: next_session_change(MARKET_US, now),
