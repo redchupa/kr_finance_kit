@@ -63,7 +63,7 @@ Settings → Devices & services → Finance Kit → **Configure** → **Kiwoom S
 
 The US exchange is read from the exchange info that comes with Yahoo's quote, so right after an HA restart US symbols use Yahoo for one refresh and switch to Kiwoom on the next.
 
-Kiwoom requests run one at a time with a 1–1.5 second pause. If a Kiwoom lookup fails, that symbol is filled from Yahoo. Keys are stored encrypted in HA and the token stays in memory. Leaving the key fields blank keeps the saved keys. To disconnect, tick **Disconnect Kiwoom** on the same screen and submit.
+**While a market is open, Kiwoom-served stocks refresh every minute** (indices, FX, crypto and other Yahoo items keep the usual 3 minutes in market hours, 10 minutes otherwise). If one round takes longer than a minute because of many symbols, the next round is skipped, so the interval stretches on its own. Kiwoom requests run one at a time with a 1–1.5 second pause. If a Kiwoom lookup fails, that symbol is filled from Yahoo. Keys are stored encrypted in HA and the token stays in memory. Leaving the key fields blank keeps the saved keys. To disconnect, tick **Disconnect Kiwoom** on the same screen and submit.
 
 [Kiwoom REST API](https://github.com/Kiwoom-Securities/Kiwoom-REST-API) · [Kiwoom REST API Q&A](https://openapi.kiwoom.com/board/Board0201View)
 

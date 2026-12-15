@@ -497,6 +497,8 @@ class KiwoomStatusSensor(_MarketBase):
         kiwoom.STATE_CONNECTED, kiwoom.STATE_ERROR,
     ]
     _attr_translation_key = "kiwoom_status"
+    # Timestamps change every successful round; keep them out of the recorder.
+    _unrecorded_attributes = frozenset({"last_success", "last_error_at"})
 
     def __init__(self, coordinator: MarketCoordinator) -> None:
         super().__init__(coordinator)

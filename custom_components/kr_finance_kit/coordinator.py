@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from time import monotonic
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -83,6 +84,11 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._history_maxlen = 300
         # Edge-trigger state for per-position price alerts: (market, ticker) -> "high"|"low"|None
         self._alert_states: dict[tuple[str, str], str | None] = {}
+        # Set while async_refresh_kiwoom runs; a slow round skips the next tick.
+        self._kiwoom_busy = False
+        # group -> ticker -> (monotonic time, row) published by the fast round,
+        # so a slower full refresh cannot put an older price back.
+        self._fast_rows: dict[str, dict[str, tuple[float, dict[str, Any]]]] = {}
 
     @property
     def _config(self) -> dict[str, Any]:
@@ -228,6 +234,9 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return rows
 
             indices = await quotes("indices", wanted_indices, yfinance_wrap.fetch_indices)
+            # Fast-round prices published after this point are newer than
+            # anything the stock reads below can return.
+            stocks_started = monotonic()
             fx = await yfinance_wrap.fetch_fx() if include_fx else {}
             if not prev and any(row.get("price") is not None for row in fx.values()):
                 self.startup_quotes.update(fx=fx, fetched_at=datetime.now(timezone.utc).isoformat())
@@ -276,6 +285,8 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self._failures = 0
         self._retune_interval()
+        kr_quotes = self._keep_newer_fast_rows("kr_quotes", kr_quotes, stocks_started)
+        us_quotes = self._keep_newer_fast_rows("us_quotes", us_quotes, stocks_started)
         result = {
             "indices": indices,
             "fx": fx,
@@ -293,6 +304,67 @@ class MarketCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._check_position_price_alerts(result, cfg)
         self.startup_quotes = {}
         return result
+
+    async def async_refresh_kiwoom(self) -> None:
+        """Re-quote Kiwoom-served stocks between full refreshes.
+
+        Runs every SCAN_INTERVAL_KIWOOM while a market is open. Only the
+        quotes Kiwoom answers are replaced; everything else (indices, FX,
+        Yahoo-served symbols) waits for the regular refresh. Listeners are
+        notified without touching the coordinator's own schedule.
+        """
+        if self._kiwoom_busy or not self.data or not self.kiwoom.configured:
+            return
+        groups: list[tuple[str, str, list[str]]] = []
+        if is_kr_market_open():
+            groups.append(("kr_quotes", MARKET_KR, self.kr_tickers))
+        if is_us_market_open():
+            groups.append((
+                "us_quotes", MARKET_US,
+                [t for t in self.us_tickers if self.kiwoom.exchange_for(t)],
+            ))
+        if not any(tickers for _, _, tickers in groups):
+            return
+        self._kiwoom_busy = True
+        fresh: dict[str, dict[str, Any]] = {}
+        try:
+            for group, market, tickers in groups:
+                for ticker in tickers:
+                    quote = await self.kiwoom.quote(market, ticker)
+                    current = ((self.data or {}).get(group) or {}).get(ticker)
+                    # Skip failures and unchanged (cached) rows: no duplicate
+                    # history samples, no needless state writes.
+                    if quote and quote != current:
+                        fresh.setdefault(group, {})[ticker] = quote
+        finally:
+            self._kiwoom_busy = False
+        latest = self.data
+        if not fresh or not latest:
+            return
+        # Merge into whatever is current now: a full refresh may have landed
+        # while this round was waiting on Kiwoom.
+        merged = dict(latest)
+        for group, rows in fresh.items():
+            merged[group] = {**(latest.get(group) or {}), **rows}
+        now = monotonic()
+        for group, rows in fresh.items():
+            for ticker, row in rows.items():
+                self._fast_rows.setdefault(group, {})[ticker] = (now, row)
+        self._push_price_history(fresh)
+        self._check_position_price_alerts(merged, self._config)
+        self.data = merged
+        self.async_update_listeners()
+
+    def _keep_newer_fast_rows(
+        self, group: str, rows: dict[str, Any], since: float
+    ) -> dict[str, Any]:
+        """Lay fast-round rows published after ``since`` over a full refresh."""
+        newer = {
+            ticker: row
+            for ticker, (at, row) in (self._fast_rows.get(group) or {}).items()
+            if at > since and ticker in rows
+        }
+        return {**rows, **newer} if newer else rows
 
     def _check_position_price_alerts(
         self, data: dict[str, Any], cfg: dict[str, Any]

@@ -156,6 +156,11 @@ def _now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+# Shorter than SCAN_INTERVAL_KIWOOM so each minute gets a new price, long
+# enough that a full refresh right after a fast round reuses it.
+PRICE_TTL = 50
+
+
 class Kiwoom:
     def __init__(self, hass, options):
         self.hass = hass
@@ -261,7 +266,7 @@ class Kiwoom:
         try:
             if not self.token or self.expiry <= datetime.now(TZ_KST) + timedelta(minutes=1):
                 await scheduler.run(("auth", self.cache_id), 0, self._authorize)
-            row = await scheduler.run(("price", self.cache_id, market, ticker), 180, fetch)
+            row = await scheduler.run(("price", self.cache_id, market, ticker), PRICE_TTL, fetch)
         except KiwoomError as err:
             self._fail(err.message)
             return None

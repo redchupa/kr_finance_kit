@@ -224,6 +224,24 @@ async def async_setup_entry(hass: "HomeAssistant", entry: "ConfigEntry") -> bool
     entry.async_create_background_task(
         hass, market.async_refresh(), f"{DOMAIN}_market_first_refresh"
     )
+    if market.kiwoom.configured:
+        from datetime import timedelta
+
+        from homeassistant.core import callback
+        from homeassistant.helpers.event import async_track_time_interval
+
+        from .const import SCAN_INTERVAL_KIWOOM
+
+        @callback
+        def _kiwoom_tick(_now) -> None:
+            # Background task: cancelled with the entry on unload/reload.
+            entry.async_create_background_task(
+                hass, market.async_refresh_kiwoom(), f"{DOMAIN}_kiwoom_refresh"
+            )
+
+        entry.async_on_unload(async_track_time_interval(
+            hass, _kiwoom_tick, timedelta(seconds=SCAN_INTERVAL_KIWOOM)
+        ))
     if disclosure is not None:
         entry.async_create_background_task(
             hass, disclosure.async_refresh(), f"{DOMAIN}_disclosure_first_refresh"

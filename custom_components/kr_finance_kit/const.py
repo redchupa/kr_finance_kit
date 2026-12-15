@@ -66,6 +66,9 @@ CONF_INCLUDE_DETAILED_ATTRS = "include_detailed_attrs"
 
 SCAN_INTERVAL_MARKET = 180       # seconds — at least one market open
 SCAN_INTERVAL_MARKET_IDLE = 600  # seconds — both markets closed (overnight, weekends)
+# Kiwoom-served stocks are re-quoted this often while their market is open,
+# between the full refreshes above. Kiwoom requests stay >= 1 s apart.
+SCAN_INTERVAL_KIWOOM = 60  # seconds
 SCAN_INTERVAL_DISCLOSURE = 900   # seconds — OpenDart polling
 
 INDEX_KOSPI = "KOSPI"
