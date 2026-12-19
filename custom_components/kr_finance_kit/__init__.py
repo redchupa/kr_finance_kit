@@ -191,6 +191,14 @@ async def async_setup_entry(hass: "HomeAssistant", entry: "ConfigEntry") -> bool
     store["unregister_llm"] = await async_setup_llm_api(hass, entry)
     hass.data[DOMAIN][entry.entry_id] = store
 
+    # Devices show the integration's version as their software version.
+    from homeassistant.loader import async_get_integration
+
+    from .device import set_sw_version
+
+    integration = await async_get_integration(hass, DOMAIN)
+    set_sw_version(str(integration.version or "0"))
+
     await hass.config_entries.async_forward_entry_setups(
         entry, [Platform.SENSOR, Platform.BINARY_SENSOR]
     )

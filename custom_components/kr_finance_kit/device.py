@@ -1,23 +1,38 @@
-"""Shared DeviceInfo factories — every device carries the donation meta."""
+"""Shared DeviceInfo factories.
+
+Every device describes the integration plainly: the project's name as
+manufacturer, "Service" as model and the integration's version as
+sw_version. Identifiers never change, so a device made by an older release
+keeps its id and only picks up these details at the next start.
+"""
 from __future__ import annotations
 
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import (
+    DEVICE_MANUFACTURER,
+    DEVICE_MODEL,
     DOMAIN,
-    DONATION_MANUFACTURER,
-    DONATION_MODEL,
-    DONATION_SW_VERSION,
 )
+
+# The integration's version (manifest.json). async_setup_entry sets it before
+# the platforms create any entity; until then devices carry no sw_version.
+_sw_version: str | None = None
+
+
+def set_sw_version(version: str) -> None:
+    """Remember the integration's version for the devices made after this."""
+    global _sw_version
+    _sw_version = version
 
 
 def _device(suffix: str, label: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers={(DOMAIN, suffix)},
         name=label,
-        manufacturer=DONATION_MANUFACTURER,
-        model=DONATION_MODEL,
-        sw_version=DONATION_SW_VERSION,
+        manufacturer=DEVICE_MANUFACTURER,
+        model=DEVICE_MODEL,
+        sw_version=_sw_version,
         entry_type=DeviceEntryType.SERVICE,
     )
 

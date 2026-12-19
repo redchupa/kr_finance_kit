@@ -167,16 +167,17 @@ kr_finance_kit/
 - 보유 종목은 **수동 입력 only** (자동 계좌 연동 v1 제외).
 
 ### 후원 메타
-- HA device entry에 후원 메타 박기:
+- 후원 정보(가린 실명·토스 계좌·PayPal)는 README의 "후원" 섹션에만 둔다.
+- HA 기기 정보(device entry)에는 넣지 않는다. 평범한 값만:
   ```python
   DeviceInfo(
-      identifiers={(DOMAIN, entry_id)},
-      manufacturer="우*만",
-      model="토스 1000-1261-7813",
-      sw_version="커피 한잔은 사랑입니다",
-      name="KR Finance Kit",
+      identifiers={(DOMAIN, suffix)},  # 바꾸지 않는다 — 바꾸면 기기가 새로 생긴다
+      manufacturer="Finance Kit",      # 프로젝트 이름 (const.DEVICE_MANUFACTURER)
+      model="Service",                 # const.DEVICE_MODEL
+      sw_version="<manifest.json version>",  # async_setup_entry가 device.set_sw_version()으로 넣음
   )
   ```
+- 이유: HACS 기본 저장소 검토가 기기 정보의 후원 정보를 막았다(hacs/default PR 16249, 2026-12-18). 2026-12-19 사용자 결정, v0.3.5에서 바꿈.
 
 ## 8. 본인 자산 참조 (재활용 가능 경로)
 

@@ -104,7 +104,8 @@ MARKET_KR = "KR"
 MARKET_US = "US"
 MARKET_OTHER = "OTHER"  # crypto, forex, futures, commodities — Yahoo ticker passed through
 
-# Donation meta — intentionally public per MASTER_PLAN.md.
-DONATION_MANUFACTURER = "우*만"
-DONATION_MODEL = "토스 1000-1261-7813"
-DONATION_SW_VERSION = "커피 한잔은 사랑입니다 ☕"
+# Device registry entries describe the integration plainly: the project's
+# name, the kind of device, and the integration's version as sw_version
+# (device.py). Sponsor links belong in the README only (HACS review).
+DEVICE_MANUFACTURER = "Finance Kit"
+DEVICE_MODEL = "Service"

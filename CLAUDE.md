@@ -14,7 +14,7 @@
 
 대신: `OPENDART_API_KEY=` 빈 값, `your_ticker`, `005930` 같은 공개 종목 예시.
 
-**예외 (의도적 공개)**: 후원 메타 (HA device entry + README)
+**예외 (의도적 공개)**: 후원 정보는 README의 후원 섹션에만. HA 기기 정보에는 넣지 않는다 — 제조사 `Finance Kit`, 모델 `Service`, 버전 = 통합 버전 (HACS 검토, 2026-12-19 사용자 결정)
 
 ## 프로젝트 한 줄
 
